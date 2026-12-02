@@ -125,14 +125,28 @@ export default function ProgressCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onViewDetails}
-        className="w-full py-2 bg-[#FAF7F2] hover:bg-[#F5EEE7] text-[#76685F] hover:text-[#C65D4B] font-bold text-xs rounded-xl border border-[#EFE5DA] transition-all cursor-pointer flex items-center justify-center gap-1.5"
-      >
-        <span>Xem chi tiết tiến độ</span>
-        <ArrowRight className="w-3.5 h-3.5" />
-      </button>
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== "undefined") {
+              window.location.href = `/grammar/flashcards?level=${activeLevelId}`;
+            }
+          }}
+          className="w-full py-2.5 bg-[#C65D4B] hover:bg-[#B04F3F] text-white font-extrabold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <span>🎴 Ôn tập Flashcards Ngữ pháp</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onViewDetails}
+          className="w-full py-2 bg-[#FAF7F2] hover:bg-[#F5EEE7] text-[#76685F] hover:text-[#C65D4B] font-bold text-xs rounded-xl border border-[#EFE5DA] transition-all cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <span>Xem chi tiết tiến độ</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 }

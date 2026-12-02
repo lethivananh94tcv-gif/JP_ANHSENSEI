@@ -5,6 +5,7 @@ import { FlashcardItemDto } from "./types";
 import { Volume2, Heart, Sparkles } from "lucide-react";
 import { playJapaneseTTS } from "@/lib/utils/japaneseAudioTTS";
 import { getVocabularyKanjiAnalysis } from "@/lib/utils/kanjiSinoVietnamese";
+import JapaneseFuriganaText from "@/components/learner/JapaneseFuriganaText";
 
 interface FlashcardCard3DProps {
   card: FlashcardItemDto;
@@ -166,13 +167,22 @@ export default function FlashcardCard3D({
             {!isSwapped ? (
               /* Normal Mode: Japanese Front */
               <div className="space-y-3 text-center flex flex-col items-center w-full">
-                {/* Primary Reading / Word (Hiragana) */}
+                {/* Primary Reading / Word with Furigana */}
                 <h2 className="text-4xl sm:text-5xl font-extrabold text-[#231917] tracking-wider leading-tight">
-                  {card.kana || card.word}
+                  {showFurigana && card.word && /[\u3400-\u4dbf\u4e00-\u9fff]/.test(card.word) ? (
+                    <JapaneseFuriganaText
+                      text={card.word}
+                      reading={card.kana}
+                      kanjiClassName="font-jp font-extrabold text-[#231917]"
+                      rubyClassName="text-xl sm:text-2xl font-black text-[#C65D4B] select-none drop-shadow-2xs"
+                    />
+                  ) : (
+                    card.kana || card.word
+                  )}
                 </h2>
 
-                {/* Kanji Below (if exists and different from Kana) */}
-                {card.word && card.word !== card.kana && (
+                {/* Kanji Below (if Furigana is off and word is different from Kana) */}
+                {(!showFurigana || !/[\u3400-\u4dbf\u4e00-\u9fff]/.test(card.word || "")) && card.word && card.word !== card.kana && (
                   <p className="text-2xl sm:text-3xl font-bold text-[#8B6F5A] tracking-widest font-jp">
                     {card.word}
                   </p>
@@ -184,14 +194,14 @@ export default function FlashcardCard3D({
                     <span className="text-[10px] font-extrabold text-[#C65D4B] uppercase tracking-wider block">
                       💬 Ví dụ thực tế
                     </span>
-                    <p className="text-base sm:text-lg font-jp font-bold text-[#231917] leading-relaxed">
-                      {card.exampleJp}
-                    </p>
-                    {/[\u3400-\u4dbf\u4e00-\u9fff]/.test(card.exampleJp) && card.exampleReading && card.exampleReading !== card.exampleJp && (
-                      <p className="text-xs font-bold text-[#8B6F5A] tracking-wide font-jp opacity-90">
-                        {card.exampleReading}
-                      </p>
-                    )}
+                    <div className="text-base sm:text-lg font-jp font-bold text-[#231917] leading-relaxed">
+                      <JapaneseFuriganaText
+                        text={card.exampleJp}
+                        reading={card.exampleReading}
+                        kanjiClassName="font-jp font-bold text-[#231917]"
+                        rubyClassName="text-[11px] font-extrabold text-[#C65D4B] select-none"
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -262,14 +272,23 @@ export default function FlashcardCard3D({
           <div className="my-auto py-2 space-y-4 w-full flex flex-col items-center">
             {/* VOCABULARY INFO */}
             <div className="space-y-1.5 text-center flex flex-col items-center w-full">
-              {/* Kana */}
+              {/* Kana / Kanji Word Title with Furigana */}
               <h3 className="text-3xl sm:text-4xl font-extrabold text-[#231917] tracking-wide">
-                {card.kana || card.word}
+                {showFurigana && card.word && /[\u3400-\u4dbf\u4e00-\u9fff]/.test(card.word) ? (
+                  <JapaneseFuriganaText
+                    text={card.word}
+                    reading={card.kana}
+                    kanjiClassName="font-jp font-extrabold text-[#231917]"
+                    rubyClassName="text-lg sm:text-xl font-black text-[#C65D4B] select-none drop-shadow-2xs"
+                  />
+                ) : (
+                  card.kana || card.word
+                )}
               </h3>
 
               {/* Kanji & Romaji */}
               <div className="flex items-center justify-center gap-3 text-sm font-semibold text-[#8B6F5A]">
-                {card.word && card.word !== card.kana && (
+                {(!showFurigana || !/[\u3400-\u4dbf\u4e00-\u9fff]/.test(card.word || "")) && card.word && card.word !== card.kana && (
                   <span className="font-jp text-lg font-bold text-[#C65D4B]">
                     {card.word}
                   </span>
@@ -363,19 +382,18 @@ export default function FlashcardCard3D({
                 {/* Japanese Example Sentence */}
                 {card.exampleJp && (
                   <div className="space-y-1">
-                    <p
+                    <div
                       className={`font-jp font-bold text-[#231917] leading-relaxed ${
-                        isContextMode ? "text-lg sm:text-xl" : "text-base sm:text-lg"
+                        isContextMode ? "text-lg sm:text-xl pt-1" : "text-base sm:text-lg pt-0.5"
                       }`}
                     >
-                      {card.exampleJp}
-                    </p>
-                    {/* Hiragana Reading Subtext Below (only if example contains Kanji) */}
-                    {/[\u3400-\u4dbf\u4e00-\u9fff]/.test(card.exampleJp) && card.exampleReading && card.exampleReading !== card.exampleJp && (
-                      <p className="text-xs sm:text-sm font-semibold text-[#8B6F5A] tracking-wide font-jp opacity-95">
-                        {card.exampleReading}
-                      </p>
-                    )}
+                      <JapaneseFuriganaText
+                        text={card.exampleJp}
+                        reading={card.exampleReading}
+                        kanjiClassName="font-jp font-bold text-[#231917]"
+                        rubyClassName="text-[11px] font-extrabold text-[#C65D4B] select-none"
+                      />
+                    </div>
                   </div>
                 )}
 

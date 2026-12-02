@@ -21,6 +21,7 @@ interface ReadingSentenceItem {
 
 import { playJapaneseTTS } from "@/lib/utils/japaneseAudioTTS";
 import { COMMON_VOCAB_MAP } from "@/lib/utils/kanjiDictionaryMap";
+import JapaneseFuriganaText from "@/components/learner/JapaneseFuriganaText";
 
 // Smart sentence builder for words not explicitly listed in static map
 function buildSmartSentence(word: string, fallbackReading?: string, fallbackMeaning?: string, sinoVi?: string) {
@@ -588,10 +589,19 @@ export default function KanjiReadingSentencesView({ topicTitle, exercises, items
               </button>
             </div>
 
-            {/* Main Pure Japanese Sentence Display (Clean Kanji, NO inline parentheses!) */}
+            {/* Main Pure Japanese Sentence Display (With Furigana Annotations above Kanji) */}
             <div className="text-center py-6 space-y-5 z-10">
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#231917] leading-relaxed tracking-wide">
-                {displaySentence}
+                {showFurigana ? (
+                  <JapaneseFuriganaText
+                    text={displaySentence}
+                    reading={currentItem.readingHiragana}
+                    kanjiClassName="font-jp font-extrabold text-[#231917]"
+                    rubyClassName="text-[12px] sm:text-[14px] font-extrabold text-[#C65D4B] select-none"
+                  />
+                ) : (
+                  displaySentence
+                )}
               </h2>
 
               {/* Revealable Furigana & Meaning Box */}

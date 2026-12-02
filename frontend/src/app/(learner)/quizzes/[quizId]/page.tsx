@@ -399,10 +399,6 @@ export default function QuizPage({ params }: { params: Promise<{ quizId: string 
         ]);
 
         let vocabs = vocabRes && Array.isArray(vocabRes.data) ? vocabRes.data : [];
-        if (vocabs.length === 0) {
-          const lRes = await apiClient<any[]>(`/learner/lessons/${quizIdStr}/vocabularies`);
-          if (lRes && Array.isArray(lRes.data)) vocabs = lRes.data;
-        }
 
         const kanjis = kanjiRes && Array.isArray(kanjiRes.data) ? kanjiRes.data : [];
         const grammars = grammarRes && Array.isArray(grammarRes.data) ? grammarRes.data : [];

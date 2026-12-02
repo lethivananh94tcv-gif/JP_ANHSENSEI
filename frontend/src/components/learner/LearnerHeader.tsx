@@ -74,7 +74,7 @@ export default function LearnerHeader({ user: propUser }: LearnerHeaderProps) {
     { name: "Chia Động Từ ⚡", href: "/verbs", active: pathname.startsWith("/verbs"), icon: Zap },
     { name: "Ngữ pháp", href: "/grammar", active: pathname.startsWith("/grammar"), icon: BookOpen },
     { name: "Kanji", href: "/kanji", active: pathname.startsWith("/kanji"), icon: PenTool },
-    { name: "Luyện JLPT", href: "/jlpt-practice", active: pathname.startsWith("/jlpt-practice") || pathname.startsWith("/flashcards"), icon: Flame, badge: "JLPT" },
+    { name: "Luyện JLPT", href: "/jlpt-practice", active: pathname.startsWith("/jlpt-practice") || pathname.startsWith("/flashcards"), icon: Flame },
   ];
 
   // Synchronized User Full Name Display
@@ -105,28 +105,16 @@ export default function LearnerHeader({ user: propUser }: LearnerHeaderProps) {
         <nav className="hidden md:flex items-center gap-7">
           {navItems.map((item) => {
             const IconComp = item.icon;
-            const isJlpt = item.href === "/jlpt-practice";
             return (
               <Link
                 key={item.name}
                 href={item.href}
-                onClick={(e) => {
-                  if (isJlpt) {
-                    e.preventDefault();
-                    setShowJlptNotice(true);
-                  }
-                }}
                 className={`relative py-2 text-xs sm:text-sm font-extrabold transition-colors flex items-center gap-1.5 ${
                   item.active ? "text-[#C65D4B]" : "text-[#56423E] hover:text-[#231917]"
                 }`}
               >
                 <IconComp className={`w-4 h-4 ${item.active ? "text-[#C65D4B]" : "text-[#8B6F5A]"}`} />
                 <span>{item.name}</span>
-                {item.badge && (
-                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#C65D4B]/10 text-[#C65D4B] border border-[#C65D4B]/20">
-                    Sắp có
-                  </span>
-                )}
                 {item.active && (
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#C65D4B] rounded-full animate-fade-in" />
                 )}
@@ -265,11 +253,6 @@ export default function LearnerHeader({ user: propUser }: LearnerHeaderProps) {
                     <IconComp className="w-4 h-4" />
                     <span>{item.name}</span>
                   </div>
-                  {item.badge && (
-                    <span className="text-[9px] bg-white/20 px-2 py-0.5 rounded-full text-white font-extrabold">
-                      {item.badge}
-                    </span>
-                  )}
                 </Link>
               );
             })}

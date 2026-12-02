@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Volume2, Sparkles, Mic } from "lucide-react";
+import { Volume2, Sparkles, Mic, Heart } from "lucide-react";
 import { motion } from "framer-motion";
 import { getSinoVietnameseReading, getVocabularyKanjiAnalysis } from "@/lib/utils/kanjiSinoVietnamese";
 import { playJapaneseTTS } from "@/lib/utils/japaneseAudioTTS";
 import ShadowingPronunciationModal from "@/components/learner/vocabularies/ShadowingPronunciationModal";
+import JapaneseFuriganaText from "@/components/learner/JapaneseFuriganaText";
 
 export interface VocabularyDto {
   vocabularyId: number;
@@ -34,12 +35,16 @@ interface VocabularyLearningItemProps {
   item: VocabularyDto;
   isLearned: boolean;
   onToggleLearned: (id: number) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (id: number) => void;
 }
 
 export default function VocabularyLearningItem({
   item,
   isLearned,
   onToggleLearned,
+  isFavorite = false,
+  onToggleFavorite,
 }: VocabularyLearningItemProps) {
   const [showShadowingModal, setShowShadowingModal] = useState(false);
 
@@ -70,7 +75,16 @@ export default function VocabularyLearningItem({
             {/* Left: Word + Audio + Mic Thu Âm */}
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-2xl sm:text-3xl font-black font-jp text-[#C65D4B] group-hover:text-[#B04F3F] transition-colors tracking-tight">
-                {item.word}
+                {item.word && /[\u3400-\u4dbf\u4e00-\u9fff]/.test(item.word) ? (
+                  <JapaneseFuriganaText
+                    text={item.word}
+                    reading={item.kana}
+                    kanjiClassName="font-jp font-black text-[#C65D4B]"
+                    rubyClassName="text-xs sm:text-sm font-black text-[#C65D4B] select-none drop-shadow-2xs"
+                  />
+                ) : (
+                  item.word
+                )}
               </h3>
 
               {/* TTS Audio Button 🔊 */}
@@ -96,6 +110,26 @@ export default function VocabularyLearningItem({
                 <Mic className="w-3.5 h-3.5" />
                 <span>Thu âm</span>
               </button>
+
+              {/* Favorite Bookmark Button ❤️ */}
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleFavorite(item.vocabularyId || item.id || 0);
+                  }}
+                  title={isFavorite ? "Bỏ khỏi từ yêu thích / cần ôn" : "Lưu vào từ yêu thích / cần ôn"}
+                  className={`p-1.5 rounded-xl border transition-all shadow-2xs cursor-pointer hover:scale-110 active:scale-95 shrink-0 flex items-center gap-1 text-xs font-black ${
+                    isFavorite
+                      ? "bg-rose-500 text-white border-rose-600 hover:bg-rose-600 shadow-rose-200"
+                      : "bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200"
+                  }`}
+                >
+                  <Heart className={`w-3.5 h-3.5 ${isFavorite ? "fill-white text-white" : "fill-rose-500/20 text-rose-600"}`} />
+                  <span className="hidden sm:inline">{isFavorite ? "Đã lưu" : "Lưu"}</span>
+                </button>
+              )}
             </div>
 
             {/* Right: Badges */}
@@ -119,10 +153,12 @@ export default function VocabularyLearningItem({
             </div>
           </div>
 
-          {/* Reading (Kana) */}
-          <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-            <p className="text-sm font-bold text-[#8B6F5A] font-jp">{item.kana}</p>
-          </div>
+          {/* Reading (Kana) — only show if different from word and word has no Kanji furigana */}
+          {item.kana && item.kana !== item.word && !/[\u3400-\u4dbf\u4e00-\u9fff]/.test(item.word || "") && (
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+              <p className="text-sm font-bold text-[#8B6F5A] font-jp">{item.kana}</p>
+            </div>
+          )}
 
           {/* Sino-Vietnamese (Hán Việt) & Kanji Breakdown */}
           {(() => {
@@ -163,23 +199,17 @@ export default function VocabularyLearningItem({
             </h4>
           </div>
 
-          {/* Verb Helper Note & Paired Verb Widget */}
-          {(item.verbNote || item.verbTypeJa) && (
+          {/* Verb Helper Note & Paired Verb Widget (only when specific note or paired verb exists) */}
+          {(item.verbNote || item.pairedVerbWord) && (
             <div className="bg-[#FFF8F5] border border-[#F2DDD4] rounded-2xl p-3 space-y-1.5 text-xs">
-              <div className="flex items-center gap-1.5 font-bold text-[#2C201D]">
-                <span className="text-[10px] font-black text-[#C65D4B] bg-[#FFEFEA] px-2 py-0.5 rounded-md border border-[#FFD8CD]">
-                  {item.verbTypeJa || (item.verbType === "transitive" ? "他動詞" : "自動詞")}
-                </span>
-                <span className="text-[11px] leading-tight text-[#76685F]">
-                  {item.verbNote ||
-                    (item.verbType === "transitive" || item.verbTypeJa === "他動詞"
-                      ? "人がものに動作をする (Cần có tác động trực tiếp vào đối tượng)"
-                      : "動作・変化が自然に起こる (Hành động/sự thay đổi diễn ra tự nhiên)")}
-                </span>
-              </div>
+              {item.verbNote && (
+                <p className="text-[11px] leading-tight text-[#76685F] font-semibold">
+                  {item.verbNote}
+                </p>
+              )}
 
               {item.pairedVerbWord && (
-                <div className="pt-1.5 border-t border-[#F2DDD4] flex items-center justify-between text-[11px] font-bold text-[#2C201D]">
+                <div className={`${item.verbNote ? "pt-1.5 border-t border-[#F2DDD4]" : ""} flex items-center justify-between text-[11px] font-bold text-[#2C201D]`}>
                   <span className="text-[#8B6F5A]">Cặp tự/tha đối ứng:</span>
                   <span className="text-[#C65D4B] font-black bg-white px-2 py-0.5 rounded-lg border border-[#F2DDD4]">
                     {item.pairedVerbWord} ({item.pairedVerbKana})
@@ -197,18 +227,16 @@ export default function VocabularyLearningItem({
               className="bg-[#FFF8F5] border border-[#F2DDD4] hover:border-[#C65D4B] p-3 rounded-2xl space-y-1 text-xs transition-all cursor-pointer group/ex shadow-2xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="font-jp font-bold text-[#C65D4B] group-hover/ex:text-[#B04F3F] transition-colors leading-relaxed text-sm">
-                  {item.exampleJp || (item as any).example_jp}
-                </p>
+                <div className="font-jp font-bold text-[#C65D4B] group-hover/ex:text-[#B04F3F] transition-colors leading-relaxed text-sm">
+                  <JapaneseFuriganaText
+                    text={item.exampleJp || (item as any).example_jp}
+                    reading={item.exampleReading || (item as any).example_reading}
+                    kanjiClassName="font-jp font-bold text-[#C65D4B]"
+                    rubyClassName="text-[10px] font-extrabold text-[#C65D4B] select-none"
+                  />
+                </div>
                 <Volume2 className="w-4 h-4 text-[#C65D4B] shrink-0" />
               </div>
-              {(item.exampleReading || (item as any).example_reading) &&
-                /[\u3400-\u4dbf\u4e00-\u9fff]/.test(item.exampleJp || (item as any).example_jp || "") &&
-                (item.exampleReading || (item as any).example_reading) !== (item.exampleJp || (item as any).example_jp) && (
-                <p className="text-xs font-semibold text-[#8B6F5A] font-jp opacity-90">
-                  {item.exampleReading || (item as any).example_reading}
-                </p>
-              )}
               {(item.exampleVi || (item as any).example_vi) && (
                 <p className="text-xs text-[#76685F] font-bold">
                   ➔ {item.exampleVi || (item as any).example_vi}

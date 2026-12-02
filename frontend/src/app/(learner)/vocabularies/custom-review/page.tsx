@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -27,6 +27,7 @@ import {
   Layers,
   Flame,
   Zap,
+  Heart,
 } from "lucide-react";
 
 interface LessonOption {
@@ -87,6 +88,61 @@ export default function CustomMultiLessonReviewPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [posFilter, setPosFilter] = useState("ALL");
   const [learnedItemKeys, setLearnedItemKeys] = useState<Set<string>>(new Set());
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
+  const [reviewScopeFilter, setReviewScopeFilter] = useState<"ALL" | "FAVORITES" | "UNLEARNED">("ALL");
+
+  // Fetch initial favorites on mount from localStorage & API
+  useEffect(() => {
+    const loadFavorites = async () => {
+      const initialFavs = new Set<number>();
+      try {
+        const rawLocal = localStorage.getItem("flashcard_favorite_vocab_ids");
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((id: number) => initialFavs.add(id));
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const res = await apiClient<number[]>("/learner/favorites?contentType=VOCABULARY");
+        if (res && res.data && Array.isArray(res.data)) {
+          res.data.forEach((id: number) => initialFavs.add(id));
+          localStorage.setItem("flashcard_favorite_vocab_ids", JSON.stringify(Array.from(initialFavs)));
+        }
+      } catch (err) {
+        // Silently handle guest or network errors
+      }
+      setFavoriteIds(initialFavs);
+    };
+    loadFavorites();
+  }, []);
+
+  const handleToggleFavorite = async (vid: number) => {
+    if (!vid) return;
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(vid)) {
+        next.delete(vid);
+      } else {
+        next.add(vid);
+      }
+      try {
+        localStorage.setItem("flashcard_favorite_vocab_ids", JSON.stringify(Array.from(next)));
+      } catch (e) {}
+      return next;
+    });
+
+    try {
+      await apiClient("/learner/favorites/toggle", {
+        method: "POST",
+        body: JSON.stringify({ contentType: "VOCABULARY", contentId: vid }),
+      });
+    } catch (err) {
+      console.error("Lỗi khi cập nhật danh sách yêu thích:", err);
+    }
+  };
 
   const activeLessonOptions =
     selectedLevel === "N5"
@@ -141,10 +197,31 @@ export default function CustomMultiLessonReviewPage() {
       // Shuffle/Randomize combined vocabulary list
       const shuffled = combined.sort(() => 0.5 - Math.random());
       setAggregatedVocabularies(shuffled);
+      setReviewScopeFilter("ALL");
       setIsPlaying(true);
     } catch (err) {
       console.error("Lỗi khi tải từ vựng ôn tập:", err);
       alert("Đã xảy ra lỗi khi tổng hợp từ vựng. Vui lòng thử lại!");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Dedicated direct review for all user favorites
+  const handleStartFavoritesOnly = async () => {
+    setIsLoading(true);
+    try {
+      const res = await apiClient<VocabularyDto[]>("/learner/favorites/vocabularies");
+      if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
+        setAggregatedVocabularies(res.data.sort(() => 0.5 - Math.random()));
+        setReviewScopeFilter("ALL");
+        setIsPlaying(true);
+      } else {
+        alert("Bạn chưa có từ vựng nào trong danh sách Yêu Thích! Hãy chọn các bài học bên dưới và bấm nút ❤️ trên từ vựng để lưu vào danh sách.");
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách từ vựng yêu thích:", err);
+      alert("Không thể tải danh sách từ yêu thích. Vui lòng thử chọn bài học bên dưới để ôn tập!");
     } finally {
       setIsLoading(false);
     }
@@ -173,8 +250,19 @@ export default function CustomMultiLessonReviewPage() {
     setLearnedItemKeys(new Set());
   };
 
+  // Filtered active list of vocabularies based on current scope (ALL, FAVORITES, UNLEARNED)
+  const activeVocabularies = useMemo(() => {
+    if (reviewScopeFilter === "FAVORITES") {
+      return aggregatedVocabularies.filter((v) => favoriteIds.has(v.vocabularyId || v.id || 0));
+    }
+    if (reviewScopeFilter === "UNLEARNED") {
+      return aggregatedVocabularies.filter((v) => !learnedItemKeys.has(`v_${v.vocabularyId || v.id || 0}`));
+    }
+    return aggregatedVocabularies;
+  }, [aggregatedVocabularies, reviewScopeFilter, favoriteIds, learnedItemKeys]);
+
   const filteredVocabularies = useMemo(() => {
-    return aggregatedVocabularies.filter((v) => {
+    return activeVocabularies.filter((v) => {
       const query = searchQuery.trim().toLowerCase();
       const matchSearch =
         !query ||
@@ -190,11 +278,15 @@ export default function CustomMultiLessonReviewPage() {
 
       return matchSearch && matchPos;
     });
-  }, [aggregatedVocabularies, searchQuery, posFilter]);
+  }, [activeVocabularies, searchQuery, posFilter]);
 
   const totalLearnedCount = useMemo(() => {
-    return aggregatedVocabularies.filter((v) => learnedItemKeys.has(`v_${v.vocabularyId}`)).length;
+    return aggregatedVocabularies.filter((v) => learnedItemKeys.has(`v_${v.vocabularyId || v.id || 0}`)).length;
   }, [aggregatedVocabularies, learnedItemKeys]);
+
+  const sessionFavCount = useMemo(() => {
+    return aggregatedVocabularies.filter((v) => favoriteIds.has(v.vocabularyId || v.id || 0)).length;
+  }, [aggregatedVocabularies, favoriteIds]);
 
   return (
     <div className="min-h-screen bg-[#FBF9F4] text-[#231917] font-sans antialiased flex flex-col justify-between selection:bg-[#C65D4B]/15 selection:text-[#C65D4B]">
@@ -444,12 +536,12 @@ export default function CustomMultiLessonReviewPage() {
                       })}
                     </div>
 
-                    {/* Action Start Button */}
-                    <div className="pt-2 border-t border-[#E8DFD1]">
+                    {/* Action Start Buttons */}
+                    <div className="pt-2 border-t border-[#E8DFD1] space-y-2">
                       <button
                         onClick={handleStartReview}
                         disabled={selectedLessonIds.length === 0 || isLoading}
-                        className="w-full py-4 px-6 rounded-2xl bg-[#C65D4B] hover:bg-[#B04F3F] disabled:opacity-40 text-white font-serif font-bold text-xs tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer hover:scale-102 active:scale-98"
+                        className="w-full py-3.5 px-6 rounded-2xl bg-[#C65D4B] hover:bg-[#B04F3F] disabled:opacity-40 text-white font-serif font-bold text-xs tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer hover:scale-102 active:scale-98"
                       >
                         {isLoading ? (
                           <span>Đang Tổng Hợp Từ Vựng...</span>
@@ -459,6 +551,16 @@ export default function CustomMultiLessonReviewPage() {
                             <ChevronRight className="w-4 h-4" />
                           </>
                         )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleStartFavoritesOnly}
+                        disabled={isLoading}
+                        className="w-full py-3 px-6 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+                      >
+                        <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
+                        <span>Ôn Tất Cả Từ Yêu Thích ({favoriteIds.size})</span>
                       </button>
                     </div>
                   </div>
@@ -470,18 +572,56 @@ export default function CustomMultiLessonReviewPage() {
             <div className="space-y-6">
               {/* Navigation & Controls Bar */}
               <div className="bg-[#FFFDF9] border-2 border-[#E8DCCF] rounded-3xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <button
                     onClick={() => setIsPlaying(false)}
                     className="px-4 py-2 rounded-xl bg-[#F5EFE6] hover:bg-[#E8DCCF] text-[#231917] transition-all font-bold text-xs flex items-center gap-2 border border-[#E5D7C7] cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Chọn Lại Bài
                   </button>
-                  <div className="h-4 w-px bg-[#E8DFD1]" />
+                  <div className="h-4 w-px bg-[#E8DFD1] hidden sm:block" />
                   <div>
                     <h3 className="text-xs font-bold text-[#231917] font-serif">
-                      Đang Ôn Gộp {selectedLessonIds.length} Bài ({aggregatedVocabularies.length} Từ Vựng)
+                      Đang Ôn {activeVocabularies.length} / {aggregatedVocabularies.length} Từ Vựng
                     </h3>
+                  </div>
+
+                  {/* Review Scope Selector: Tất cả / Yêu thích / Chưa thuộc */}
+                  <div className="flex items-center gap-1 bg-[#F5EFE6] p-1 rounded-xl border border-[#E5D7C7] text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setReviewScopeFilter("ALL")}
+                      className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                        reviewScopeFilter === "ALL"
+                          ? "bg-[#C65D4B] text-white shadow-2xs"
+                          : "text-[#76685F] hover:text-[#231917]"
+                      }`}
+                    >
+                      Tất cả ({aggregatedVocabularies.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReviewScopeFilter("FAVORITES")}
+                      className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                        reviewScopeFilter === "FAVORITES"
+                          ? "bg-rose-500 text-white shadow-2xs"
+                          : "text-rose-600 hover:bg-rose-100/50"
+                      }`}
+                    >
+                      <Heart className="w-3 h-3 fill-current" />
+                      <span>Yêu thích ({sessionFavCount})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReviewScopeFilter("UNLEARNED")}
+                      className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                        reviewScopeFilter === "UNLEARNED"
+                          ? "bg-amber-600 text-white shadow-2xs"
+                          : "text-amber-800 hover:bg-amber-100/50"
+                      }`}
+                    >
+                      Chưa thuộc ({aggregatedVocabularies.length - totalLearnedCount})
+                    </button>
                   </div>
                 </div>
 
@@ -578,13 +718,16 @@ export default function CustomMultiLessonReviewPage() {
                   {/* Vocabulary Cards Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {filteredVocabularies.map((item) => {
-                      const isLearned = learnedItemKeys.has(`v_${item.vocabularyId}`);
+                      const isLearned = learnedItemKeys.has(`v_${item.vocabularyId || item.id}`);
+                      const isFav = favoriteIds.has(item.vocabularyId || item.id || 0);
                       return (
                         <VocabularyLearningItem
-                          key={item.vocabularyId}
+                          key={item.vocabularyId || item.id}
                           item={item}
                           isLearned={isLearned}
                           onToggleLearned={handleToggleLearned}
+                          isFavorite={isFav}
+                          onToggleFavorite={handleToggleFavorite}
                         />
                       );
                     })}
@@ -594,20 +737,24 @@ export default function CustomMultiLessonReviewPage() {
 
               {vocabStudyMode === "flashcard" && (
                 <FlashcardStudyMode
-                  vocabularies={aggregatedVocabularies}
+                  vocabularies={activeVocabularies}
                   levelCode={selectedLevel}
-                  lessonTitle={`Ôn gộp ${selectedLessonIds.length} bài (${aggregatedVocabularies.length} từ)`}
+                  lessonTitle={`Ôn gộp ${selectedLessonIds.length} bài (${activeVocabularies.length} từ)`}
                   onBack={() => setVocabStudyMode("list")}
                 />
               )}
 
               {vocabStudyMode === "typing" && (
-                <TypingStudyMode vocabularies={aggregatedVocabularies} />
+                <TypingStudyMode
+                  vocabularies={activeVocabularies}
+                  favoriteIds={favoriteIds}
+                  onToggleFavorite={handleToggleFavorite}
+                />
               )}
 
               {vocabStudyMode === "match" && (
                 <VocabMatchGame3D
-                  vocabularies={aggregatedVocabularies}
+                  vocabularies={activeVocabularies}
                   onExit={() => setVocabStudyMode("list")}
                 />
               )}

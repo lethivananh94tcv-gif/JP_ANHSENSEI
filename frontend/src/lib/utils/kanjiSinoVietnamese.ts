@@ -468,14 +468,13 @@ export function getVocabularyKanjiAnalysis(kanjiStr?: string): VocabularyKanjiAn
   for (const ch of chars) {
     if (isKanjiChar(ch)) {
       const info = SINO_VIETNAMESE_MAP[ch];
-      const hanViet = info ? info.hanViet : ch;
-      const meaningVi = info?.meaningVi;
+      if (!info) continue;
 
-      fullHanList.push(hanViet);
+      fullHanList.push(info.hanViet);
       details.push({
         char: ch,
-        hanViet,
-        meaningVi,
+        hanViet: info.hanViet,
+        meaningVi: info.meaningVi,
       });
     }
   }

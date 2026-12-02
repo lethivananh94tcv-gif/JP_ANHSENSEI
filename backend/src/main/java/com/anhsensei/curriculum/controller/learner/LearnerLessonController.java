@@ -41,13 +41,7 @@ public class LearnerLessonController {
     private Long resolveLessonId(Long inputId) {
         if (inputId == null) return null;
 
-        // 1. First check if inputId matches a direct published Lesson ID in database
-        Optional<Lesson> directLessonOpt = lessonRepository.findById(inputId);
-        if (directLessonOpt.isPresent() && "PUBLISHED".equalsIgnoreCase(directLessonOpt.get().getStatus()) && directLessonOpt.get().getDeletedAt() == null) {
-            return inputId;
-        }
-
-        // 2. Map sort orders for N5 (1..25)
+        // 1. Map sort orders for N5 (1..25)
         if (inputId > 0 && inputId <= 25) {
             Optional<Lesson> lessonOpt = lessonRepository.findFirstByLevel_CodeIgnoreCaseAndSortOrderAndStatusAndDeletedAtIsNull(
                     "N5", inputId.intValue(), "PUBLISHED"
@@ -56,7 +50,7 @@ public class LearnerLessonController {
                 return lessonOpt.get().getLessonId();
             }
         } 
-        // 3. Map sort orders for N4 (26..50 -> sort order 1..25)
+        // 2. Map sort orders for N4 (26..50 -> sort order 1..25)
         else if (inputId >= 26 && inputId <= 50) {
             int n4SortOrder = inputId.intValue() - 25;
             Optional<Lesson> lessonOpt = lessonRepository.findFirstByLevel_CodeIgnoreCaseAndSortOrderAndStatusAndDeletedAtIsNull(
@@ -66,7 +60,7 @@ public class LearnerLessonController {
                 return lessonOpt.get().getLessonId();
             }
         }
-        // 4. Map sort orders for N3 (51..65 -> sort order 1..15)
+        // 3. Map sort orders for N3 (51..65 -> sort order 1..15)
         else if (inputId >= 51 && inputId <= 65) {
             int n3SortOrder = inputId.intValue() - 50;
             Optional<Lesson> lessonOpt = lessonRepository.findFirstByLevel_CodeIgnoreCaseAndSortOrderAndStatusAndDeletedAtIsNull(
@@ -77,13 +71,19 @@ public class LearnerLessonController {
             }
         }
 
+        // 4. Fallback: check if inputId matches a direct published Lesson ID in database
+        Optional<Lesson> directLessonOpt = lessonRepository.findById(inputId);
+        if (directLessonOpt.isPresent() && "PUBLISHED".equalsIgnoreCase(directLessonOpt.get().getStatus()) && directLessonOpt.get().getDeletedAt() == null) {
+            return inputId;
+        }
+
         return inputId;
     }
 
     @GetMapping("/levels/{levelId}/lessons")
     public ResponseEntity<List<LessonDto>> getPublishedLessonsByLevel(@PathVariable("levelId") String levelIdentifier) {
         List<Lesson> lessons = new ArrayList<>();
-        try {
+        if (levelIdentifier != null && levelIdentifier.matches("\\d+")) {
             Long numericId = Long.parseLong(levelIdentifier);
             lessons = lessonRepository.findByLevel_LevelIdAndStatusOrderBySortOrderAsc(numericId, "PUBLISHED");
             if (lessons.isEmpty()) {
@@ -92,7 +92,7 @@ public class LearnerLessonController {
                     lessons = lessonRepository.findByLevel_CodeIgnoreCaseAndStatusOrderBySortOrderAsc(fallbackCode, "PUBLISHED");
                 }
             }
-        } catch (NumberFormatException e) {
+        } else if (levelIdentifier != null) {
             lessons = lessonRepository.findByLevel_CodeIgnoreCaseAndStatusOrderBySortOrderAsc(levelIdentifier, "PUBLISHED");
         }
 

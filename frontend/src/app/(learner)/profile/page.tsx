@@ -314,17 +314,34 @@ export default function LearnerProfilePage() {
     }
   };
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPassword || newPassword !== confirmPassword) {
+    setErrorMessage("");
+    if (!currentPassword || !newPassword) {
+      setErrorMessage("Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới!");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
       setErrorMessage("Mật khẩu mới không trùng khớp!");
       return;
     }
-    setPasswordSaved(true);
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setTimeout(() => setPasswordSaved(false), 4000);
+    try {
+      await apiClient("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({
+          oldPassword: currentPassword,
+          newPassword,
+        }),
+        throwOnError: true,
+      });
+      setPasswordSaved(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setTimeout(() => setPasswordSaved(false), 4000);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Không thể đổi mật khẩu. Vui lòng kiểm tra lại mật khẩu hiện tại!");
+    }
   };
 
   const handleSelectPreset = (emoji: string, bg: string) => {
@@ -388,22 +405,6 @@ export default function LearnerProfilePage() {
 
               {/* Cover Gradient Graphic Vignette */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
-
-              {/* Edit Cover Photo Button (Facebook Style) */}
-              <label
-                htmlFor="cover-file-input"
-                className="absolute bottom-3.5 right-3.5 sm:bottom-4 sm:right-4 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-bold px-3.5 py-2 rounded-xl border border-white/20 transition-all flex items-center gap-2 cursor-pointer shadow-lg z-30"
-              >
-                <Camera className="w-4 h-4 text-white" />
-                <span className="hidden sm:inline">Chỉnh sửa ảnh bìa</span>
-                <input
-                  id="cover-file-input"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleCoverUpload}
-                  className="hidden"
-                />
-              </label>
             </div>
 
             {/* PROFILE INFO BAR (OVERLAPPING AVATAR & USER DETAILS) */}
@@ -494,14 +495,6 @@ export default function LearnerProfilePage() {
                   >
                     <Award className="w-3.5 h-3.5 text-[#C65D4B]" />
                     <span>Mục tiêu JLPT</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="p-2 bg-[#FAF4EB] hover:bg-[#E5D7C7] text-[#1F1714] rounded-xl border border-[#E5D7C7] transition-all cursor-pointer shadow-2xs"
-                    title="Khác"
-                  >
-                    <MoreHorizontal className="w-4 h-4" />
                   </button>
                 </div>
               </div>

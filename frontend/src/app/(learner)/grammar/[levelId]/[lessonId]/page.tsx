@@ -11,7 +11,7 @@ import JapaneseFuriganaText from "@/components/learner/JapaneseFuriganaText";
 import GrammarClozeTransformPractice from "@/components/learner/grammar/GrammarClozeTransformPractice";
 import GrammarConversationalReflexPractice from "@/components/learner/grammar/GrammarConversationalReflexPractice";
 import GrammarEmaSentenceGame from "@/components/learner/grammar/GrammarEmaSentenceGame";
-import GrammarQuizPractice from "@/components/learner/grammar/GrammarQuizPractice";
+import GrammarFlashcardStudyMode from "@/components/learner/grammar/GrammarFlashcardStudyMode";
 import {
   ArrowLeft,
   ArrowRight,
@@ -77,8 +77,8 @@ export default function LearnerGrammarDetailPage() {
   const [isMobileTocOpen, setIsMobileTocOpen] = useState<boolean>(false);
   const [playingAudioIdx, setPlayingAudioIdx] = useState<string | null>(null);
 
-  // Practice Modes Tab State: "EMA" | "CLOZE" | "REFLEX" | "QUIZ"
-  const [practiceTab, setPracticeTab] = useState<"EMA" | "CLOZE" | "REFLEX" | "QUIZ">("CLOZE");
+  // Practice Modes Tab State: "FLASHCARD" | "EMA" | "CLOZE" | "REFLEX"
+  const [practiceTab, setPracticeTab] = useState<"FLASHCARD" | "EMA" | "CLOZE" | "REFLEX">("EMA");
   const [isPracticeOpen, setIsPracticeOpen] = useState<boolean>(false);
 
   // EMA Game State
@@ -776,61 +776,81 @@ export default function LearnerGrammarDetailPage() {
                   <section
                     key={g.grammarId}
                     id={`grammar-point-${g.grammarId}`}
-                    className={`bg-[#FFFDF9] border rounded-2xl p-5 sm:p-6 shadow-[0_4px_20px_rgba(74,52,38,0.04)] space-y-4.5 transition-all duration-200 scroll-mt-24 ${
-                      isActive ? "border-[#C65D4B] ring-2 ring-[#C65D4B]/15" : "border-[#E5D7C7]"
+                    className={`relative overflow-hidden bg-gradient-to-br from-[#FFFDF9] via-[#FAF5EE] to-[#FFF8F6] border-2 rounded-[28px] p-5 sm:p-7 shadow-md transition-all duration-300 scroll-mt-24 ${
+                      isActive ? "border-[#C65D4B] ring-4 ring-[#C65D4B]/15 shadow-lg" : "border-[#E8DCCF] hover:border-[#C65D4B]/40"
                     }`}
                   >
-                    {/* Header Strip: Number Badge + Formula Title + Meaning Tag + Action Button */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5D7C7] pb-3.5">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="text-xs font-mono font-black text-white bg-[#C65D4B] px-2.5 py-1 rounded-lg shadow-2xs">
-                          {pointNum}
-                        </span>
+                    {/* Corner Kanji Watermark */}
+                    <div className="absolute right-4 top-2 pointer-events-none select-none text-[80px] font-serif font-black text-[#C65D4B]/5 leading-none">
+                      文法
+                    </div>
 
-                        {/* Title Formula */}
-                        <h2 className="text-xl sm:text-2xl font-black text-[#1F1714] tracking-tight">
+                    {/* Header Strip: Number Badge + Formula Title + Meaning Tag + Action Button */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-b border-[#E8DFD1] pb-4 relative z-10">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {/* Hanko Stamp Badge */}
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C65D4B] to-[#B04F3F] text-white flex items-center justify-center font-mono font-black text-sm shadow-sm shrink-0">
+                          {pointNum}
+                        </div>
+
+                        {/* Title Pattern */}
+                        <h2 className="text-2xl sm:text-3xl font-black text-[#231917] tracking-tight font-jp leading-snug">
                           <JapaneseFuriganaText text={g.pattern} />
                         </h2>
 
                         {/* Meaning Tag (Sakura Rose Box) */}
-                        <span className="text-xs font-extrabold text-[#C65D4B] bg-[#FDF0EE] border border-[#F5D5D0] px-3 py-1 rounded-xl shadow-2xs">
-                          → {g.meaning}
+                        <span className="text-xs sm:text-sm font-extrabold text-[#C65D4B] bg-[#FFF0ED] border border-[#F9CDC5] px-3.5 py-1.5 rounded-full shadow-2xs">
+                          ✦ {g.meaning}
                         </span>
                       </div>
 
-                      {/* Action Button: Mark Learned */}
-                      <button
-                        type="button"
-                        onClick={() => toggleLearned(g.grammarId)}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
-                          isLearned
-                            ? "bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs"
-                            : "bg-[#FAF4EB] text-[#76655A] border-[#E5D7C7] hover:text-[#C65D4B] hover:border-[#C65D4B]/40"
-                        }`}
-                      >
-                        <CheckCircle2 className={`w-4 h-4 ${isLearned ? "text-emerald-600" : "text-[#76655A]"}`} />
-                        <span>{isLearned ? "Đã thuộc" : "Đánh dấu đã thuộc"}</span>
-                      </button>
+                      {/* Action Buttons: Quick Flashcard & Mark Learned */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPracticeTab("FLASHCARD")}
+                          className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFF0ED] hover:bg-[#FCE3DD] text-[#C65D4B] border border-[#F9CDC5] transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          title="Lật thẻ 3D mẫu ngữ pháp này"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[#C65D4B]" />
+                          <span>Lật thẻ 3D</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleLearned(g.grammarId)}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+                            isLearned
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs"
+                              : "bg-[#F5EFE6] text-[#76685F] border-[#E5D7C7] hover:text-[#C65D4B] hover:border-[#C65D4B]/40"
+                          }`}
+                        >
+                          <CheckCircle2 className={`w-4 h-4 ${isLearned ? "text-emerald-600" : "text-[#76685F]"}`} />
+                          <span>{isLearned ? "Đã thuộc" : "Đánh dấu đã thuộc"}</span>
+                        </button>
+                      </div>
                     </div>
 
-                    {/* 2-Column Grid: Cấu Trúc (Bamboo Beige) & Cách Dùng (Warm Ivory) */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
-                      {/* Cấu trúc Box (Bamboo Beige Contrast) */}
-                      <div className="md:col-span-5 bg-[#F3EBE0] border border-[#E3D4C4] p-3.5 rounded-xl space-y-1 shadow-2xs">
-                        <span className="text-[10px] font-black text-[#8B6F5A] uppercase tracking-wider block">
-                          CẤU TRÚC
+                    {/* 2-Column Grid: Cấu Trúc (Bamboo Gold) & Cách Dùng (Warm Cream) */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 relative z-10 pt-1">
+                      {/* Cấu trúc Box */}
+                      <div className="md:col-span-5 bg-gradient-to-br from-[#FAF3E8] to-[#F5EAD9] border-2 border-[#E5D5C3] p-4 rounded-2xl space-y-2 shadow-2xs">
+                        <span className="text-[10px] font-serif font-black text-[#8B6F5A] uppercase tracking-widest flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-[#C65D4B]" />
+                          <span>CẤU TRÚC / CÔNG THỨC</span>
                         </span>
-                        <div className="text-xs sm:text-sm font-extrabold text-[#1F1714] font-mono leading-snug">
+                        <div className="text-xs sm:text-sm font-black text-[#231917] font-mono leading-relaxed bg-white/80 p-3 rounded-xl border border-[#E0CFBD] shadow-2xs">
                           <JapaneseFuriganaText text={g.structure || g.pattern} />
                         </div>
                       </div>
 
-                      {/* Cách dùng Box (Warm Ivory) */}
-                      <div className="md:col-span-7 bg-[#FFFDF9] border border-[#E5D7C7] p-3.5 rounded-xl space-y-1 shadow-2xs">
-                        <span className="text-[10px] font-black text-[#8B6F5A] uppercase tracking-wider block">
-                          CÁCH DÙNG
+                      {/* Cách dùng Box */}
+                      <div className="md:col-span-7 bg-white/90 border-2 border-[#E8DCCF] p-4 rounded-2xl space-y-2 shadow-2xs">
+                        <span className="text-[10px] font-serif font-black text-[#8B6F5A] uppercase tracking-widest flex items-center gap-1.5">
+                          <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                          <span>GIẢI THÍCH & CÁCH DÙNG</span>
                         </span>
-                        <p className="text-xs sm:text-sm text-[#52443C] leading-relaxed font-medium">
+                        <p className="text-xs sm:text-sm text-[#56423E] leading-relaxed font-medium">
                           {g.explanation}
                         </p>
                       </div>
@@ -838,25 +858,25 @@ export default function LearnerGrammarDetailPage() {
 
                     {/* Conjugation Table (CÁCH CHIA ĐỘNG TỪ) */}
                     {g.conjugationTable && g.conjugationTable.length > 0 && (
-                      <div className="bg-[#FFFDF9] border border-[#E5D7C7] p-3.5 rounded-xl space-y-2 shadow-2xs">
-                        <span className="text-[10px] font-black text-[#8B6F5A] uppercase tracking-wider block">
+                      <div className="bg-white/90 border-2 border-[#E8DCCF] p-4 rounded-2xl space-y-2 shadow-2xs relative z-10">
+                        <span className="text-[10px] font-serif font-black text-[#8B6F5A] uppercase tracking-widest block">
                           CÁCH CHIA ĐỘNG TỪ
                         </span>
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs text-left border-collapse">
                             <thead>
-                              <tr className="bg-[#F8EFE4] text-[#76655A] font-extrabold border-b border-[#E5D7C7]">
-                                <th className="py-2 px-3">{g.tableHeader?.col1 || "Nhóm"}</th>
-                                <th className="py-2 px-3">{g.tableHeader?.col2 || "Thể ます"}</th>
-                                <th className="py-2 px-3 text-[#C65D4B]">{g.tableHeader?.col3 || "Thể biến đổi"}</th>
+                              <tr className="bg-[#FAF3E8] text-[#76685F] font-extrabold border-b border-[#E8DCCF]">
+                                <th className="py-2.5 px-3.5">{g.tableHeader?.col1 || "Nhóm"}</th>
+                                <th className="py-2.5 px-3.5">{g.tableHeader?.col2 || "Thể ます"}</th>
+                                <th className="py-2.5 px-3.5 text-[#C65D4B]">{g.tableHeader?.col3 || "Thể biến đổi"}</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#E5D7C7]/60 font-semibold text-[#1F1714]">
+                            <tbody className="divide-y divide-[#E8DCCF]/60 font-semibold text-[#231917]">
                               {g.conjugationTable.map((row, idx) => (
                                 <tr key={idx} className="hover:bg-[#FAF4EB]/60">
-                                  <td className="py-2 px-3 font-bold text-[#8B6F5A]">{row.group}</td>
-                                  <td className="py-2 px-3">{row.masuForm}</td>
-                                  <td className="py-2 px-3 font-bold text-[#C65D4B]">→ {row.targetForm}</td>
+                                  <td className="py-2.5 px-3.5 font-bold text-[#8B6F5A]">{row.group}</td>
+                                  <td className="py-2.5 px-3.5">{row.masuForm}</td>
+                                  <td className="py-2.5 px-3.5 font-bold text-[#C65D4B]">→ {row.targetForm}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -865,14 +885,14 @@ export default function LearnerGrammarDetailPage() {
                       </div>
                     )}
 
-                    {/* Ví dụ Minh Họa (Washi Border Accents with Speaker Audio & Brick-Red Furigana Above Kanji) */}
+                    {/* Ví dụ Minh Họa */}
                     {g.examples && g.examples.length > 0 && (
-                      <div className="space-y-2.5 pt-1">
-                        <span className="text-[10px] font-black text-[#8B6F5A] uppercase tracking-wider block">
-                          VÍ DỤ MINH HỌA
+                      <div className="space-y-3 pt-1 relative z-10">
+                        <span className="text-[10px] font-serif font-black text-[#8B6F5A] uppercase tracking-widest block">
+                          VÍ DỤ MINH HỌA (CÓ PHIÊN ÂM FURIGANA & AUDIO)
                         </span>
 
-                        <div className="space-y-2.5">
+                        <div className="space-y-3">
                           {g.examples.map((ex, i) => {
                             const jpDisplay = ex.furiganaText || ex.japaneseText;
                             const audioKey = `${g.grammarId}_${i}`;
@@ -881,15 +901,15 @@ export default function LearnerGrammarDetailPage() {
                             return (
                               <div
                                 key={i}
-                                className="bg-[#FAF4EB] border-l-4 border-[#C65D4B] pl-4 pr-3.5 py-3.5 rounded-r-2xl space-y-1.5 shadow-2xs hover:bg-[#F6EFE5] transition-all flex items-center justify-between gap-3"
+                                className="bg-white/95 border-l-4 border-[#C65D4B] border-r border-t border-b border-[#E8DCCF] pl-4 pr-4 py-4 rounded-r-2xl space-y-2 shadow-xs hover:shadow-md hover:border-[#C65D4B]/40 transition-all flex items-center justify-between gap-4"
                               >
-                                <div className="space-y-1 flex-1 min-w-0">
-                                  {/* Japanese Text with Brick Red Furigana (#B94A3E) Above Kanji */}
-                                  <div className="text-lg sm:text-2xl font-bold text-[#1F1714] leading-loose">
+                                <div className="space-y-1.5 flex-1 min-w-0">
+                                  {/* Japanese Text with Brick Red Furigana (#C65D4B) Above Kanji */}
+                                  <div className="text-xl sm:text-2xl font-extrabold text-[#231917] leading-loose font-jp">
                                     <JapaneseFuriganaText text={jpDisplay} />
                                   </div>
-                                  {/* Vietnamese Translation (13px - 14px) */}
-                                  <p className="text-xs sm:text-sm font-semibold text-[#6E5D55] pt-0.5">
+                                  {/* Vietnamese Translation */}
+                                  <p className="text-xs sm:text-sm font-bold text-[#C65D4B] pt-0.5">
                                     → {ex.meaningVi}
                                   </p>
                                 </div>
@@ -899,13 +919,13 @@ export default function LearnerGrammarDetailPage() {
                                   type="button"
                                   title="Nghe phát âm chuẩn tiếng Nhật"
                                   onClick={() => handlePlayAudio(ex.japaneseText, audioKey)}
-                                  className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all shrink-0 cursor-pointer ${
+                                  className={`w-10 h-10 rounded-2xl border-2 flex items-center justify-center transition-all shrink-0 cursor-pointer ${
                                     isPlaying
-                                      ? "bg-[#C65D4B] text-white border-[#C65D4B] animate-pulse"
-                                      : "bg-[#FFFDF9] hover:bg-[#C65D4B] text-[#C65D4B] hover:text-white border-[#E5D7C7] hover:border-[#C65D4B]"
+                                      ? "bg-[#C65D4B] text-white border-[#C65D4B] shadow-md animate-pulse"
+                                      : "bg-[#F5EFE6] hover:bg-[#C65D4B] text-[#C65D4B] hover:text-white border-[#E5D7C7] hover:border-[#C65D4B]"
                                   }`}
                                 >
-                                  <Volume2 className="w-4 h-4" />
+                                  <Volume2 className="w-4.5 h-4.5" />
                                 </button>
                               </div>
                             );
@@ -914,14 +934,14 @@ export default function LearnerGrammarDetailPage() {
                       </div>
                     )}
 
-                    {/* Lưu ý / Lỗi thường gặp (Compact Callout Pill) */}
+                    {/* Lưu ý / Lỗi thường gặp (Callout Pill) */}
                     {(g.usageNotes || g.wrongExample) && (
-                      <div className="bg-[#FFF6F4] border border-[#F6D5D0] rounded-xl p-3 text-xs flex flex-wrap items-center gap-2 text-[#C65D4B]">
+                      <div className="bg-[#FFF0ED] border-2 border-[#F9CDC5] rounded-2xl p-3.5 text-xs flex flex-wrap items-center gap-2 text-[#C65D4B] relative z-10 shadow-2xs">
                         <Lightbulb className="w-4 h-4 shrink-0 text-[#C65D4B]" />
-                        <span className="font-extrabold">Lưu ý:</span>
-                        <span className="text-[#52443C] font-medium">{g.usageNotes}</span>
+                        <span className="font-extrabold">Lưu ý quan trọng:</span>
+                        <span className="text-[#56423E] font-medium">{g.usageNotes}</span>
                         {g.wrongExample && (
-                          <span className="text-rose-700 font-extrabold ml-auto bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200 text-[11px]">
+                          <span className="text-rose-700 font-extrabold ml-auto bg-white px-3 py-1 rounded-xl border border-rose-200 text-[11px] shadow-2xs">
                             ❌ {g.wrongExample}
                           </span>
                         )}
@@ -1003,19 +1023,19 @@ export default function LearnerGrammarDetailPage() {
                 </div>
               </div>
 
-              {/* Center Column: 4 Mini Stage Badges */}
+              {/* Center Column: 3 Mini Stage Badges */}
               <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-md">
                 <span className="px-2.5 py-1 bg-white/90 border border-[#E5D7C7] rounded-lg text-[11px] font-bold text-[#1F1714] shadow-2xs">
-                  ✏️ 1. Biến Đổi Thể
+                  🎮 1. Game Xếp Câu Ema
                 </span>
                 <span className="px-2.5 py-1 bg-white/90 border border-[#E5D7C7] rounded-lg text-[11px] font-bold text-[#1F1714] shadow-2xs">
-                  💬 2. Phản Xạ Thoại
+                  💬 2. Phản Xạ Hội Thoại
                 </span>
                 <span className="px-2.5 py-1 bg-white/90 border border-[#E5D7C7] rounded-lg text-[11px] font-bold text-[#1F1714] shadow-2xs">
-                  🎮 3. Xếp Câu Ema
+                  ✏️ 3. Biến Đổi Thể
                 </span>
-                <span className="px-2.5 py-1 bg-amber-50 border border-amber-300 rounded-lg text-[11px] font-black text-amber-900 shadow-2xs">
-                  ⚡ 4. Quiz 30 Câu
+                <span className="px-2.5 py-1 bg-white/90 border border-[#E5D7C7] rounded-lg text-[11px] font-bold text-[#1F1714] shadow-2xs">
+                  🎴 4. Flashcard 3D
                 </span>
               </div>
 
@@ -1093,15 +1113,15 @@ export default function LearnerGrammarDetailPage() {
           <div className="bg-[#18110F] border-b border-[#D4AF37]/20 px-4 py-2.5 flex items-center justify-center gap-2.5 overflow-x-auto shrink-0 scrollbar-none shadow-inner">
             <button
               type="button"
-              onClick={() => setPracticeTab("CLOZE")}
+              onClick={() => setPracticeTab("EMA")}
               className={`px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                practiceTab === "CLOZE"
+                practiceTab === "EMA"
                   ? "bg-gradient-to-r from-[#D94129] via-[#FF5733] to-[#E6B655] text-white shadow-[0_0_20px_rgba(217,65,41,0.6)] scale-105 border border-[#FF9E85]/40"
                   : "text-[#D4C5B3] hover:text-white bg-[#221816] hover:bg-[#2F211D] border border-[#D4AF37]/20"
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>1. Biến Đổi Thể & Điền Trợ Từ</span>
+              <Gamepad2 className="w-3.5 h-3.5 text-[#FFB020]" />
+              <span>1. Game Xếp Câu Ema</span>
             </button>
 
             <button
@@ -1113,49 +1133,52 @@ export default function LearnerGrammarDetailPage() {
                   : "text-[#D4C5B3] hover:text-white bg-[#221816] hover:bg-[#2F211D] border border-[#D4AF37]/20"
               }`}
             >
-              <MessageSquare className="w-3.5 h-3.5" />
+              <MessageSquare className="w-3.5 h-3.5 text-[#FFB020]" />
               <span>2. Phản Xạ Hội Thoại</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setPracticeTab("EMA")}
+              onClick={() => setPracticeTab("FLASHCARD")}
               className={`px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                practiceTab === "EMA"
+                practiceTab === "FLASHCARD"
                   ? "bg-gradient-to-r from-[#D94129] via-[#FF5733] to-[#E6B655] text-white shadow-[0_0_20px_rgba(217,65,41,0.6)] scale-105 border border-[#FF9E85]/40"
                   : "text-[#D4C5B3] hover:text-white bg-[#221816] hover:bg-[#2F211D] border border-[#D4AF37]/20"
               }`}
             >
-              <Gamepad2 className="w-3.5 h-3.5" />
-              <span>3. Game Xếp Câu Ema</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#FFB020]" />
+              <span>3. Flashcard 3D Ngữ Pháp</span>
             </button>
-
-            <Link
-              href={`/quizzes/${lessonNum}?category=GRAMMAR`}
-              className="px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer flex items-center gap-1.5 shrink-0 bg-[#221816] hover:bg-[#D94129] text-[#D4C5B3] hover:text-white border border-[#D4AF37]/20 hover:border-[#FF9E85]/40 hover:scale-105 hover:shadow-[0_0_15px_rgba(217,65,41,0.5)]"
-            >
-              <Zap className="w-3.5 h-3.5 text-[#FFB020] fill-[#FFB020]" />
-              <span>4. Bài Tập Quiz (30 Câu)</span>
-            </Link>
           </div>
 
           {/* Active Mode Workspace Container */}
           <div className="flex-1 overflow-y-auto p-2 sm:p-4 flex justify-center items-center">
             <div className="w-full max-w-3xl animate-slideIn">
-              {practiceTab === "CLOZE" && (
-                <GrammarClozeTransformPractice lessonNum={lessonNum} grammarPoints={grammars} />
+              {practiceTab === "EMA" && (
+                <GrammarEmaSentenceGame lessonNum={lessonNum} grammarPoints={grammars} />
               )}
 
               {practiceTab === "REFLEX" && (
                 <GrammarConversationalReflexPractice lessonNum={lessonNum} grammarPoints={grammars} />
               )}
 
-              {practiceTab === "EMA" && (
-                <GrammarEmaSentenceGame lessonNum={lessonNum} grammarPoints={grammars} />
-              )}
-
-              {practiceTab === "QUIZ" && (
-                <GrammarQuizPractice lessonNum={lessonNum} grammarPoints={grammars} />
+              {practiceTab === "FLASHCARD" && (
+                <GrammarFlashcardStudyMode
+                  cards={grammars.map((g) => ({
+                    grammarId: g.grammarId,
+                    pattern: g.pattern,
+                    meaning: g.meaning,
+                    explanation: g.explanation,
+                    structure: g.structure,
+                    usageNotes: g.usageNotes,
+                    levelCode: levelCode,
+                    lessonNumber: lessonNum,
+                    examples: g.examples || [],
+                  }))}
+                  levelCode={levelCode}
+                  sessionTitle={`Ôn tập Flashcards Ngữ pháp Bài #${lessonNum}`}
+                  onBack={() => setIsPracticeOpen(false)}
+                />
               )}
             </div>
           </div>

@@ -734,7 +734,7 @@ export default function LearningTypeGrid({ summary }: LearningTypeGridProps) {
             <div className="flex items-center gap-4 bg-[#FFF8F5] p-3.5 rounded-2xl border border-[#F5DDD4]">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#C65D4B] to-[#FF8C78] text-white flex flex-col items-center justify-center shadow-md shrink-0">
                 <Flame className="w-5 h-5 fill-white" />
-                <span className="text-base font-black leading-none mt-0.5">{summary?.streakDays ?? 1}</span>
+                <span className="text-base font-black leading-none mt-0.5">{summary?.streakDays ?? 0}</span>
               </div>
               <div>
                 <span className="text-xs font-black text-[#2C201D] block">Ngày liên tục</span>
@@ -773,21 +773,21 @@ export default function LearningTypeGrid({ summary }: LearningTypeGridProps) {
               </div>
             </div>
 
-            {/* Badges Collection */}
+            {/* Real Progress Metrics */}
             <div className="space-y-2 pt-1">
-              <h3 className="text-xs font-black text-[#2C201D]">Huy hiệu của bạn</h3>
+              <h3 className="text-xs font-black text-[#2C201D]">Tiến độ học tập</h3>
               <div className="grid grid-cols-3 gap-3">
                 <div className="bg-[#FFF8F5] border border-[#F5DDD4] rounded-2xl p-2.5 text-center shadow-2xs">
-                  <span className="text-3xl block">🌸</span>
-                  <span className="text-[10px] font-bold text-[#8B6F5A] block mt-1">Sakura</span>
+                  <span className="text-xl font-black text-[#C65D4B] block">{summary?.completedLessonsCount ?? 0}</span>
+                  <span className="text-[10px] font-bold text-[#8B6F5A] block mt-0.5">Bài hoàn thành</span>
                 </div>
                 <div className="bg-[#FFF8F5] border border-[#F5DDD4] rounded-2xl p-2.5 text-center shadow-2xs">
-                  <span className="text-3xl block">🗻</span>
-                  <span className="text-[10px] font-bold text-[#8B6F5A] block mt-1">Fuji</span>
+                  <span className="text-xl font-black text-[#2C201D] block">{summary?.totalValidActivities ?? 0}</span>
+                  <span className="text-[10px] font-bold text-[#8B6F5A] block mt-0.5">Hoạt động</span>
                 </div>
                 <div className="bg-[#FFF8F5] border border-[#F5DDD4] rounded-2xl p-2.5 text-center shadow-2xs">
-                  <span className="text-3xl block">🎒</span>
-                  <span className="text-[10px] font-bold text-[#8B6F5A] block mt-1">Học sinh</span>
+                  <span className="text-xl font-black text-amber-700 block">{summary?.dueFlashcardsCount ?? 0}</span>
+                  <span className="text-[10px] font-bold text-[#8B6F5A] block mt-0.5">Thẻ cần ôn</span>
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Volume2, RotateCw, CheckCircle2, XCircle, ArrowLeft, ArrowRight, Sparkles, Trophy, Flame, Award } from "lucide-react";
 import { playJapaneseTTS } from "@/lib/utils/japaneseAudioTTS";
 import { VocabularyDto } from "@/components/learner/lesson/VocabularyLearningItem";
+import JapaneseFuriganaText from "@/components/learner/JapaneseFuriganaText";
 
 interface MultiLessonFlashcardReviewProps {
   items: VocabularyDto[];
@@ -193,13 +194,19 @@ export default function MultiLessonFlashcardReview({
 
               {currentItem.exampleJp && (
                 <div className="bg-gradient-to-br from-amber-50 to-rose-50/50 border border-amber-200/90 rounded-2xl p-4 text-left space-y-1.5 shadow-xs">
-                  <p className="font-jp font-bold text-amber-950 text-base">{currentItem.exampleJp}</p>
-                  {currentItem.exampleReading && (
-                    <p className="font-jp text-xs font-medium text-amber-800">{currentItem.exampleReading}</p>
+                  <div className="font-jp font-bold text-amber-950 text-base">
+                    <JapaneseFuriganaText
+                      text={currentItem.exampleJp}
+                      reading={currentItem.exampleReading}
+                      kanjiClassName="font-jp font-bold text-amber-950"
+                      rubyClassName="text-[11px] font-extrabold text-amber-800 select-none"
+                    />
+                  </div>
+                  {currentItem.exampleVi && (
+                    <p className="text-xs text-slate-700 font-semibold pt-1.5 border-t border-amber-200/60">
+                      ➔ {currentItem.exampleVi}
+                    </p>
                   )}
-                  <p className="text-xs text-slate-700 font-semibold pt-1.5 border-t border-amber-200/60">
-                    {currentItem.exampleVi}
-                  </p>
                 </div>
               )}
             </div>

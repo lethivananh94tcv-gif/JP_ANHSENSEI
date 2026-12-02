@@ -94,6 +94,11 @@ export default function GrammarHero({
           <motion.div
             whileHover={{ y: -4, scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.location.href = "/grammar/flashcards";
+              }
+            }}
             className="relative bg-white rounded-3xl p-6 sm:p-7 shadow-lg border-2 border-white flex flex-col items-center justify-center min-w-[210px] sm:min-w-[230px] cursor-pointer group"
           >
             {/* Floating Ornaments on Card Corners */}

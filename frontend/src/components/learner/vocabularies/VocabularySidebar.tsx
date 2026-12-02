@@ -1,7 +1,7 @@
 "use client";
 
 import { StreakData } from "./types";
-import { Flame, Trophy, Sparkles, Award } from "lucide-react";
+import { Flame, Trophy, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface VocabularySidebarProps {
@@ -9,14 +9,7 @@ interface VocabularySidebarProps {
 }
 
 export default function VocabularySidebar({ streakData }: VocabularySidebarProps) {
-  const streakDays = streakData?.streakDays || 1;
-
-  const trophyBadges = [
-    { id: 1, name: "Sát Thủ Từ Vựng", icon: "💮", earned: true, desc: "Thuộc 100+ Từ vựng" },
-    { id: 2, name: "Ngọn Lửa Kiên Trì", icon: "🔥", earned: true, desc: "Duy trì Streak 7 ngày" },
-    { id: 3, name: "Bậc Thầy JLPT N5", icon: "⭐", earned: true, desc: "Hoàn thành Cấp độ N5" },
-    { id: 4, name: "Thần Tài Omikuji", icon: "🧧", earned: true, desc: "Rút quẻ may mắn 5 ngày" },
-  ];
+  const streakDays = streakData?.streakDays ?? 0;
 
   return (
     <aside aria-label="Bảng thành tích và hộ chiếu học tập" className="w-full space-y-5 sticky top-6">
@@ -48,36 +41,7 @@ export default function VocabularySidebar({ streakData }: VocabularySidebarProps
           </div>
         </motion.div>
 
-        {/* Card 2: 4 Gold Trophy Badges Grid */}
-        <motion.div
-          whileHover={{ y: -3, scale: 1.02 }}
-          transition={{ type: "spring", stiffness: 400, damping: 20 }}
-          className="bg-gradient-to-br from-[#FFFDF9] via-[#FAF3EB] to-[#F5EFE6] border-2 border-[#DED3C8] hover:border-[#C65D4B]/60 rounded-3xl p-5 shadow-md space-y-3 cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-black text-[#231917] uppercase tracking-wider flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-500" />
-              <span>Con Dấu Huy Hiệu</span>
-            </h4>
-            <span className="text-[10px] font-black text-[#C65D4B] bg-[#C65D4B]/10 px-2.5 py-0.5 rounded-full border border-[#C65D4B]/30">
-              4 Huy hiệu
-            </span>
-          </div>
-
-          <div className="grid grid-cols-4 gap-2 py-1">
-            {trophyBadges.map((badge) => (
-              <div
-                key={badge.id}
-                title={`${badge.name}: ${badge.desc}`}
-                className="aspect-square rounded-2xl bg-[#C65D4B]/10 border border-[#C65D4B] text-[#C65D4B] flex items-center justify-center text-lg shadow-xs transition-transform hover:scale-110 cursor-pointer"
-              >
-                {badge.icon}
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Card 3: Proverb Inspiration Card */}
+        {/* Card 2: Proverb Inspiration Card */}
         <motion.div
           whileHover={{ y: -3, scale: 1.02 }}
           transition={{ type: "spring", stiffness: 400, damping: 20 }}

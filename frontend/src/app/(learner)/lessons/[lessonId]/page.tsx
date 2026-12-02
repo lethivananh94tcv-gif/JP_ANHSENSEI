@@ -84,15 +84,12 @@ export default function LearnerLessonStudyPage() {
 
       // 1. Fetch Vocabularies
       try {
-        let vRes = await apiClient<any[]>(`/learner/lessons/${lessonId}/vocabularies`);
-        if (!vRes.data || vRes.data.length === 0) {
-          vRes = await apiClient<any[]>(`/curriculum/lessons/${lessonId}/vocabularies`);
-        }
+        const vRes = await apiClient<any[]>(`/curriculum/lessons/${lessonId}/vocabularies`);
         if (vRes && Array.isArray(vRes.data)) {
           loadedVocabs = vRes.data;
         }
       } catch (err) {
-        console.warn("Could not fetch vocabularies from /learner/lessons, trying /curriculum:", err);
+        console.warn("Could not fetch vocabularies from /curriculum/lessons:", err);
       }
 
       // 2. Fetch Lesson Details

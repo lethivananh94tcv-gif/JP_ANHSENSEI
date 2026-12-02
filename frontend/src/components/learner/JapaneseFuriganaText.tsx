@@ -4,6 +4,7 @@ import React from "react";
 
 interface JapaneseFuriganaTextProps {
   text: string;
+  reading?: string;
   className?: string;
   kanjiClassName?: string;
   rubyClassName?: string;
@@ -11,9 +12,18 @@ interface JapaneseFuriganaTextProps {
 
 /**
  * Context-aware Japanese Furigana Dictionary for automatic Kanji reading injection.
- * Supports N5, N4, and N3 grammar terminology, verbs, nouns, and compound expressions.
+ * Supports N5, N4, and N3 vocabulary, grammar terminology, verbs, nouns, and compound expressions.
  */
 const JAPANESE_FURIGANA_DICTIONARY: [RegExp, string][] = [
+  // Example-specific & Common Verbs / Nouns
+  [/棚/g, "棚（たな）"],
+  [/並べます/g, "並（なら）べます"],
+  [/並べる/g, "並（なら）べる"],
+  [/並べ/g, "並（なら）べ"],
+  [/並びます/g, "並（なら）びます"],
+  [/本棚/g, "本棚（ほんだな）"],
+  [/本/g, "本（ほん）"],
+
   // Grammar terminology
   [/動詞/g, "動詞（どうし）"],
   [/可能形/g, "可能形（かのうけい）"],
@@ -82,7 +92,6 @@ const JAPANESE_FURIGANA_DICTIONARY: [RegExp, string][] = [
   [/病院/g, "病院（びょういん）"],
   [/誰/g, "誰（だれ）"],
   [/方/g, "方（かた）"],
-  [/本/g, "本（ほん）"],
   [/辞書/g, "辞書（じしょ）"],
   [/雑誌/g, "雑誌（ざっし）"],
   [/新聞/g, "新聞（しんぶん）"],
@@ -127,12 +136,88 @@ const JAPANESE_FURIGANA_DICTIONARY: [RegExp, string][] = [
   [/聴/g, "聴（き）"],
 ];
 
+function katakanaToHiragana(str: string): string {
+  if (!str) return "";
+  return str.replace(/[\u30a1-\u30f6]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x60)
+  );
+}
+
+/**
+ * Align kanjiText with readingText using non-kanji characters as delimiters.
+ */
+function parseKanjiReadingAlignment(
+  kanjiText: string,
+  readingText: string
+): Array<{ text: string; furigana?: string }> | null {
+  if (!kanjiText || !readingText) return null;
+  if (!/[\u3400-\u4dbf\u4e00-\u9fff]/.test(kanjiText)) return null;
+
+  // Clean spaces from readingText and kanjiText for robust delimiter searching
+  const cleanReading = readingText.replace(/[\s\u3000]+/g, "");
+  const cleanKanji = kanjiText.replace(/[\s\u3000]+/g, "");
+
+  if (cleanKanji === cleanReading) return null;
+
+  const kanjiRegex = /([\u3400-\u4dbf\u4e00-\u9fffヶ]+)/g;
+  const parts: { isKanji: boolean; str: string }[] = [];
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = kanjiRegex.exec(cleanKanji)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push({ isKanji: false, str: cleanKanji.substring(lastIdx, match.index) });
+    }
+    parts.push({ isKanji: true, str: match[1] });
+    lastIdx = kanjiRegex.lastIndex;
+  }
+  if (lastIdx < cleanKanji.length) {
+    parts.push({ isKanji: false, str: cleanKanji.substring(lastIdx) });
+  }
+
+  const result: Array<{ text: string; furigana?: string }> = [];
+  let readingIdx = 0;
+
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part.isKanji) {
+      const searchTarget = katakanaToHiragana(part.str);
+      const foundIdx = cleanReading.indexOf(searchTarget, readingIdx);
+      if (foundIdx !== -1) {
+        readingIdx = foundIdx + searchTarget.length;
+      }
+      result.push({ text: part.str });
+    } else {
+      const nextNonKanji = parts[i + 1];
+      let endIdx = cleanReading.length;
+      if (nextNonKanji && !nextNonKanji.isKanji) {
+        const searchTarget = katakanaToHiragana(nextNonKanji.str);
+        const foundNext = cleanReading.indexOf(searchTarget, readingIdx);
+        if (foundNext !== -1) {
+          endIdx = foundNext;
+        } else {
+          // Fallback if next delimiter search fails: limit reading length to max 3 hiragana per kanji
+          endIdx = Math.min(readingIdx + part.str.length * 3, cleanReading.length);
+        }
+      }
+      const furi = cleanReading.substring(readingIdx, endIdx).trim();
+      readingIdx = endIdx;
+      if (furi && furi !== part.str) {
+        result.push({ text: part.str, furigana: furi });
+      } else {
+        result.push({ text: part.str });
+      }
+    }
+  }
+
+  return result;
+}
+
 function autoInjectFurigana(raw: string): string {
   if (!raw) return "";
   let formatted = raw;
   for (const [regex, replacement] of JAPANESE_FURIGANA_DICTIONARY) {
     formatted = formatted.replace(regex, (match) => {
-      // Don't double inject if already formatted with parentheses right after
       if (match.includes("（") || match.includes("(")) return match;
       return replacement;
     });
@@ -141,17 +226,40 @@ function autoInjectFurigana(raw: string): string {
 }
 
 /**
- * Parses Japanese text with Furigana notation like "動詞（どうし）" or "漢字(かんじ)"
- * and renders clean, accessible <ruby><rt>...</rt></ruby> elements with furigana above Kanji.
+ * Parses Japanese text with Furigana notation like "動詞（どうし）" or "漢字(かんji)"
+ * or aligns text with reading prop, rendering clean <ruby><rt>...</rt></ruby> elements with furigana above Kanji.
  */
 export default function JapaneseFuriganaText({
   text,
+  reading,
   className = "",
   kanjiClassName = "font-jp font-bold text-inherit",
-  rubyClassName = "text-[11px] font-black text-[#FF7A63] select-none leading-none drop-shadow-xs",
+  rubyClassName = "text-[11px] font-black text-[#C65D4B] select-none leading-none drop-shadow-2xs",
 }: JapaneseFuriganaTextProps) {
   if (!text) return null;
 
+  // Attempt 1: Alignment between text and reading if reading is provided
+  if (reading && reading !== text) {
+    const aligned = parseKanjiReadingAlignment(text, reading);
+    if (aligned && aligned.length > 0) {
+      return (
+        <span className={`font-jp leading-loose ${className}`}>
+          {aligned.map((item, idx) =>
+            item.furigana ? (
+              <ruby key={idx} className={kanjiClassName}>
+                {item.text}
+                <rt className={rubyClassName}>{item.furigana}</rt>
+              </ruby>
+            ) : (
+              <React.Fragment key={idx}>{item.text}</React.Fragment>
+            )
+          )}
+        </span>
+      );
+    }
+  }
+
+  // Attempt 2: Parse inline bracket notation or dictionary auto-injection
   const formattedText = autoInjectFurigana(text);
 
   // Regex to match "Kanji（furigana）" or "Kanji(furigana)"
@@ -185,4 +293,5 @@ export default function JapaneseFuriganaText({
 
   return <span className={`font-jp leading-loose ${className}`}>{parts}</span>;
 }
+
 

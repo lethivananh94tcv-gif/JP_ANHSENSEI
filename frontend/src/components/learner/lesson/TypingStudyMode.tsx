@@ -2,15 +2,21 @@
 
 import { useState, useEffect, useRef } from "react";
 import { VocabularyDto } from "./VocabularyLearningItem";
-import { Sparkles, CheckCircle2, AlertCircle, RotateCcw, ArrowRight, Lightbulb } from "lucide-react";
+import { Sparkles, CheckCircle2, AlertCircle, RotateCcw, ArrowRight, Lightbulb, Heart } from "lucide-react";
 
 interface TypingStudyModeProps {
   vocabularies: VocabularyDto[];
+  favoriteIds?: Set<number>;
+  onToggleFavorite?: (id: number) => void;
 }
 
 import { toRomajiVariants } from "@/lib/japanese/romajiConverter";
 
-export default function TypingStudyMode({ vocabularies }: TypingStudyModeProps) {
+export default function TypingStudyMode({
+  vocabularies,
+  favoriteIds = new Set(),
+  onToggleFavorite,
+}: TypingStudyModeProps) {
   const [cards, setCards] = useState<VocabularyDto[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [userInput, setUserInput] = useState("");
@@ -167,20 +173,39 @@ export default function TypingStudyMode({ vocabularies }: TypingStudyModeProps) 
 
       {/* Main Prompt Card */}
       <div className="bg-gradient-to-br from-[#FFFDF9] via-[#FAF3EB] to-[#F5EFE6] border-2 border-[#DED3C8] rounded-3xl p-8 text-center space-y-6 shadow-xl relative overflow-hidden">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="bg-white text-[#C65D4B] border border-[#C65D4B]/30 text-[10px] font-black px-3.5 py-1 rounded-full uppercase shadow-2xs">
             Gõ Romaji hoặc Kana tương ứng
           </span>
 
-          {/* Optional Hint Button */}
-          <button
-            type="button"
-            onClick={() => setShowHint(!showHint)}
-            className="text-[11px] font-black text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-1 rounded-xl transition-all flex items-center gap-1 cursor-pointer"
-          >
-            <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-            <span>{showHint ? `Gợi ý: ${firstLetterHint}` : "Xem gợi ý"}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Favorite Bookmark Button ❤️ */}
+            {onToggleFavorite && currentCard && (
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(currentCard.vocabularyId || currentCard.id || 0)}
+                title={favoriteIds.has(currentCard.vocabularyId || currentCard.id || 0) ? "Bỏ khỏi từ yêu thích / chưa thuộc" : "Lưu vào từ yêu thích / chưa thuộc"}
+                className={`text-[11px] font-black px-3 py-1 rounded-xl border transition-all flex items-center gap-1 cursor-pointer shadow-2xs ${
+                  favoriteIds.has(currentCard.vocabularyId || currentCard.id || 0)
+                    ? "bg-rose-500 text-white border-rose-600 shadow-rose-200"
+                    : "bg-white hover:bg-rose-50 text-rose-600 border-rose-200"
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${favoriteIds.has(currentCard.vocabularyId || currentCard.id || 0) ? "fill-white text-white" : "fill-rose-500/20 text-rose-600"}`} />
+                <span>{favoriteIds.has(currentCard.vocabularyId || currentCard.id || 0) ? "Đã lưu" : "Lưu yêu thích"}</span>
+              </button>
+            )}
+
+            {/* Optional Hint Button */}
+            <button
+              type="button"
+              onClick={() => setShowHint(!showHint)}
+              className="text-[11px] font-black text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-1 rounded-xl transition-all flex items-center gap-1 cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+              <span>{showHint ? `Gợi ý: ${firstLetterHint}` : "Xem gợi ý"}</span>
+            </button>
+          </div>
         </div>
 
         <div className="space-y-1">
@@ -228,10 +253,22 @@ export default function TypingStudyMode({ vocabularies }: TypingStudyModeProps) 
           )}
 
           {status === "WRONG" && (
-            <div className="p-3.5 bg-rose-500/15 border border-rose-500/30 text-rose-900 text-xs font-bold rounded-xl animate-fade-in space-y-1">
-              <div className="flex items-center justify-center gap-1.5 font-black text-rose-700">
-                <AlertCircle className="w-4 h-4 text-rose-600" />
-                <span>Chưa chính xác!</span>
+            <div className="p-3.5 bg-rose-500/15 border border-rose-500/30 text-rose-900 text-xs font-bold rounded-xl animate-fade-in space-y-2">
+              <div className="flex items-center justify-between gap-1.5 font-black text-rose-700">
+                <div className="flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600" />
+                  <span>Chưa chính xác!</span>
+                </div>
+                {onToggleFavorite && currentCard && !favoriteIds.has(currentCard.vocabularyId || currentCard.id || 0) && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleFavorite(currentCard.vocabularyId || currentCard.id || 0)}
+                    className="text-[11px] font-black text-rose-700 bg-rose-100 hover:bg-rose-200 border border-rose-300 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer"
+                  >
+                    <Heart className="w-3.5 h-3.5 text-rose-600 fill-rose-500/20" />
+                    <span>Lưu vào từ chưa thuộc</span>
+                  </button>
+                )}
               </div>
               <p className="font-jp text-xs">
                 Romaji chuẩn: <span className="font-mono font-black text-[#C65D4B]">{romajiAnswer}</span> • Kanji: <span className="font-bold underline">{currentCard.word}</span> {currentCard.kana ? `(${currentCard.kana})` : ""}
