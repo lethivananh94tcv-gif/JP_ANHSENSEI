@@ -13,6 +13,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping({"/admin/quiz-attempts", "/api/v1/admin/quiz-attempts"})
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminQuizAttemptController {
 
     private final AdminQuizAttemptService adminQuizAttemptService;

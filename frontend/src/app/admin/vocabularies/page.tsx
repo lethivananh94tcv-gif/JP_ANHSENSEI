@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Sparkles, BookOpen, Layers, Keyboard, Gamepad2, ArrowRight, Zap, RefreshCw, Plus, CheckCircle2 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { BookOpen, ArrowRight, Zap, RefreshCw, CheckCircle2, Search, Upload } from "lucide-react";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface VocabularyLessonItem {
   lessonId: number;
@@ -32,6 +32,7 @@ export default function AdminVocabulariesPage() {
   const [lessons, setLessons] = useState<VocabularyLessonItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"ALL" | "N5" | "N4" | "N3">("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [generatingLessonId, setGeneratingLessonId] = useState<number | null>(null);
 
@@ -39,49 +40,27 @@ export default function AdminVocabulariesPage() {
     try {
       setLoading(true);
 
-      try {
-        const res = await fetch(getApiUrl("/admin/question-bank/summary-all"), {
-          headers: getHeaders(),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          const data = json.data || json;
-          if (Array.isArray(data) && data.length > 0) {
-            const list: VocabularyLessonItem[] = data.map((item: any) => ({
-              lessonId: item.lessonId,
-              sortOrder: item.sortOrder || item.lessonId,
-              title: item.title || `Bài ${item.lessonId}: Từ Vựng Tiếng Nhật ${item.levelCode || "N5"}`,
-              levelCode: item.levelCode || (item.lessonId > 25 ? "N4" : "N5"),
-              totalWords: item.totalVocab || 35,
-              totalQuizQuestions: item.totalQuestions || 30,
-              status: (item.quizStatus === "PUBLISHED" || item.status === "PUBLISHED") ? "PUBLISHED" : "DRAFT",
-            }));
-            setLessons(list);
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn("Could not fetch summary from API, using default 50 lessons:", err);
+      const res = await authFetch("/admin/question-bank/summary-all");
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
       }
-
-      const defaultList: VocabularyLessonItem[] = Array.from({ length: 50 }, (_, idx) => {
-        const i = idx + 1;
-        const isN4 = i > 25;
-        const sOrder = isN4 ? i - 25 : i;
-        const lvl = isN4 ? "N4" : "N5";
-        return {
-          lessonId: i,
-          sortOrder: sOrder,
-          title: isN4 ? `Bài ${i}: Từ Vựng Tiếng Nhật N4 Bài #${sOrder}` : `Bài ${i}: Từ Vựng Tiếng Nhật N5 Bài #${sOrder}`,
-          levelCode: lvl,
-          totalWords: 35,
-          totalQuizQuestions: 30,
-          status: "PUBLISHED" as const,
-        };
-      });
-      setLessons(defaultList);
+      const json = await res.json();
+      const data = json.data || json;
+      if (Array.isArray(data)) {
+        const list: VocabularyLessonItem[] = data.map((item: any) => ({
+          lessonId: item.lessonId,
+          sortOrder: item.sortOrder || item.lessonId,
+          title: item.title || `Bài ${item.lessonId}: Từ Vựng Tiếng Nhật ${item.levelCode || "N5"}`,
+          levelCode: item.levelCode || (item.lessonId > 50 ? "N3" : item.lessonId > 25 ? "N4" : "N5"),
+          totalWords: item.totalVocab || 35,
+          totalQuizQuestions: item.totalQuestions || 30,
+          status: (item.quizStatus === "PUBLISHED" || item.status === "PUBLISHED") ? "PUBLISHED" : "DRAFT",
+        }));
+        setLessons(list);
+      }
     } catch (e) {
-      console.error("Lỗi tải danh sách bài học Từ vựng:", e);
+      console.warn("Lỗi tải danh sách bài học Từ vựng:", e);
+      setToastMessage("⚠️ Không thể tải danh sách bài học từ Backend. Vui lòng kiểm tra kết nối máy chủ.");
     } finally {
       setLoading(false);
     }
@@ -112,8 +91,13 @@ export default function AdminVocabulariesPage() {
   };
 
   const filtered = lessons.filter((l) => {
-    if (activeTab === "N5") return l.levelCode === "N5";
-    if (activeTab === "N4") return l.levelCode === "N4";
+    if (activeTab === "N5" && l.levelCode !== "N5") return false;
+    if (activeTab === "N4" && l.levelCode !== "N4") return false;
+    if (activeTab === "N3" && l.levelCode !== "N3") return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return l.title.toLowerCase().includes(q) || String(l.lessonId).includes(q) || String(l.sortOrder).includes(q);
+    }
     return true;
   });
 
@@ -127,95 +111,64 @@ export default function AdminVocabulariesPage() {
         </div>
       )}
 
-      {/* Header Banner - Dark Charcoal Theme */}
-      <div className="bg-gradient-to-r from-[#2C2421] via-[#3E322D] to-[#2C2421] border-2 border-[#4E3F39] p-6 sm:p-8 rounded-3xl shadow-xl text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden">
-        <div className="space-y-2.5 z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 text-[#EADECF] font-black text-[11px] border border-white/15 backdrop-blur-md">
-            <BookOpen className="w-3.5 h-3.5 text-[#C65D4B]" />
-            <span>HỆ THỐNG QUẢN LÝ TỪ VỰNG DÀNH RIÊNG CHO ADMIN</span>
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-sans font-black text-white tracking-normal">
-            Quản Lý Bài Học & Luyện Tập Từ Vựng
-          </h1>
-          <p className="text-xs sm:text-sm text-[#D9CEB2] font-medium leading-relaxed">
-            Quản lý độc lập từng bài học từ vựng: Từ Hiragana, Kanji, Romaji, Nghĩa tiếng Việt, Audio phát âm TTS, Flashcard 3D, Luyện gõ & Sinh đề Quiz bám sát nội dung bài học.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0 z-10">
-          <Link
-            href="/admin/import"
-            className="px-5 py-3 bg-[#C65D4B] hover:bg-[#B54F3E] text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg transition-all flex items-center gap-2 cursor-pointer hover:scale-105"
-          >
-            <span>📥 Import Excel Từ Vựng</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* HDSD CHI TIẾT BÀI TẬP TỪ VỰNG */}
-      <div className="bg-gradient-to-r from-orange-50 via-[#FFFDF9] to-orange-50/50 border-2 border-orange-200 rounded-3xl p-6 shadow-2xs space-y-3">
-        <div className="flex items-center gap-2.5 border-b border-orange-200/80 pb-3">
-          <div className="w-9 h-9 rounded-2xl bg-[#C65D4B] text-white flex items-center justify-center font-bold text-base shadow-xs">
-            📖
+      {/* Compact Page Header */}
+      <div className="bg-white border border-[#EADECF] p-5 sm:p-6 rounded-2xl shadow-2xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-[#FFEFEA] border border-[#FFD8CD] text-[#C65D4B] flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="text-base font-black text-[#231917]">HƯỚNG DẪN QUẢN LÝ TỪ VỰNG & DẠNG BÀI LUYỆN TẬP</h4>
+            <h1 className="text-xl sm:text-2xl font-black text-[#231917] tracking-tight">
+              Quản Lý Từ Vựng
+            </h1>
             <p className="text-xs text-[#76685F] font-medium">
-              Từ vựng nhập ở đây sẽ tự động phân nạp sang 4 dạng bài tập bên phía Học viên:
+              Danh sách bài học từ vựng N5 – N3 và bộ câu hỏi quiz theo bài.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-          <div className="bg-white border border-orange-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-[#C65D4B] flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5" /> 1. Flashcard 3D SM-2
-            </span>
-            <p className="text-[11px] text-[#76685F]">Lật thẻ 3D lặp lại ngắt quãng SM-2, tính toán thời gian ôn tập tối ưu.</p>
-          </div>
-
-          <div className="bg-white border border-orange-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-[#C65D4B] flex items-center gap-1">
-              <Keyboard className="w-3.5 h-3.5" /> 2. Luyện Gõ Từ Vựng
-            </span>
-            <p className="text-[11px] text-[#76685F]">Tập gõ Hiragana / Romaji có chấm điểm tức thì và gợi ý từ thông minh.</p>
-          </div>
-
-          <div className="bg-white border border-orange-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-[#C65D4B] flex items-center gap-1">
-              <Gamepad2 className="w-3.5 h-3.5" /> 3. Game Ghép Cặp 3D
-            </span>
-            <p className="text-[11px] text-[#76685F]">Nối từ tiếng Nhật và nghĩa tiếng Việt tương ứng dưới dạng trò chơi thú vị.</p>
-          </div>
-
-          <div className="bg-white border border-orange-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-[#C65D4B] flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> 4. Quiz Trắc Nghiệm & Nghe
-            </span>
-            <p className="text-[11px] text-[#76685F]">30 Câu trắc nghiệm chuẩn JLPT: Chọn nghĩa, luyện nghe TTS & chọn từ đúng.</p>
-          </div>
-        </div>
+        <Link
+          href="/admin/import"
+          className="px-4 py-2.5 bg-[#C65D4B] hover:bg-[#B54F3E] text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 shrink-0"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Import Excel</span>
+        </Link>
       </div>
 
-      {/* FILTER TABS */}
-      <div className="flex items-center gap-2 border-b border-[#EADECF] pb-4">
-        {[
-          { id: "ALL", label: "Tất Cả 50 Bài Học" },
-          { id: "N5", label: "N5 Sơ Cấp (Bài 1 - 25)" },
-          { id: "N4", label: "N4 Sơ Trung Cấp (Bài 26 - 50)" },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-5 py-2.5 rounded-2xl font-black text-xs transition-all cursor-pointer ${
-              activeTab === tab.id
-                ? "bg-[#C65D4B] text-white shadow-md shadow-[#C65D4B]/20"
-                : "bg-[#FAF7F2] text-[#76685F] hover:bg-[#EADECF]/50 border border-[#EADECF]"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* FILTER TABS & SEARCH */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EADECF] pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: "ALL", label: `Tất Cả (${lessons.length} Bài)` },
+            { id: "N5", label: "N5 Sơ Cấp (Bài 1 - 25)" },
+            { id: "N4", label: "N4 Sơ Trung Cấp (Bài 26 - 50)" },
+            { id: "N3", label: "N3 Trung Cấp (Bài 51 - 65)" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-5 py-2.5 rounded-2xl font-black text-xs transition-all cursor-pointer ${
+                activeTab === tab.id
+                  ? "bg-[#C65D4B] text-white shadow-md shadow-[#C65D4B]/20"
+                  : "bg-[#FAF7F2] text-[#76685F] hover:bg-[#EADECF]/50 border border-[#EADECF]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="w-4 h-4 text-[#8C7B70] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm bài học (VD: Bài 26, chào hỏi)..."
+            className="w-full pl-9 pr-3 py-2 bg-white border border-[#EADECF] rounded-xl text-xs font-bold text-[#231917] focus:outline-none focus:border-[#C65D4B]"
+          />
+        </div>
       </div>
 
       {/* LESSONS GRID */}

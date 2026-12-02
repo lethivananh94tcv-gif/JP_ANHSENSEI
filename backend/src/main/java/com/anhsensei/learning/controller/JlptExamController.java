@@ -27,7 +27,7 @@ import java.util.UUID;
 import com.anhsensei.ai.service.AnswerKeyScannerService;
 
 @RestController
-@RequestMapping("/api/v1/jlpt/exams")
+@RequestMapping("/jlpt/exams")
 public class JlptExamController {
 
     private final JlptExamService examService;
@@ -46,6 +46,20 @@ public class JlptExamController {
     }
 
     // EXAM-01, EXAM-02, EXAM-03, EXAM-04, EXAM-05, EXAM-06, EXAM-08 (Admin Only)
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<Map<String, Object>>> getAllExamsForAdmin() {
+        return ResponseEntity.ok(examService.getAllExamsForAdmin());
+    }
+
+    @PutMapping("/versions/{versionId}/questions")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> updateVersionQuestions(
+            @PathVariable UUID versionId,
+            @RequestBody Map<Integer, Map<String, Object>> questions) {
+        return ResponseEntity.ok(examService.updateVersionQuestions(versionId, questions));
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<JlptExam> createExam(@Valid @RequestBody CreateJlptExamRequest req) {

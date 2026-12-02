@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface LevelDto {
   levelId: number;
@@ -34,10 +34,7 @@ export default function AdminCurriculumPage() {
     try {
       setLoading(true);
       setError("");
-      const token = localStorage.getItem("access_token") || localStorage.getItem("auth_token");
-      const res = await fetch(getApiUrl("/curriculum/levels"), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await authFetch("/admin/levels");
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem("access_token");
         localStorage.removeItem("auth_token");

@@ -89,6 +89,9 @@ public class LessonService {
     public LessonDto getLessonById(Long lessonId) {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Bài học (Lesson) có ID: " + lessonId));
+        if (lesson.getLevel() != null) {
+            org.hibernate.Hibernate.initialize(lesson.getLevel());
+        }
         return new LessonDto(lesson);
     }
 

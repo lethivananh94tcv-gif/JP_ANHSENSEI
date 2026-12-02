@@ -4,9 +4,10 @@ import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { 
   ArrowLeft, PlusCircle, Sparkles, CheckCircle2, AlertCircle, Trash2, Edit3, Eye, 
-  Volume2, Keyboard, Check, ShieldCheck, Zap, RefreshCw, Filter, Play, Plus, X, Tag, BookOpen, PenTool, Puzzle, Layers 
+  Volume2, Keyboard, Check, ShieldCheck, Zap, RefreshCw, Filter, Play, Plus, X, Tag, BookOpen, PenTool, Puzzle, Layers,
+  Search, ChevronDown, ChevronRight
 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface OptionItem {
   optionId?: number;
@@ -67,6 +68,8 @@ export default function AdminQuizEditorPage({ params }: { params: Promise<{ quiz
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
   const [filterType, setFilterType] = useState<string>("ALL");
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [autoGenerating, setAutoGenerating] = useState(false);
@@ -243,9 +246,7 @@ export default function AdminQuizEditorPage({ params }: { params: Promise<{ quiz
 
       // 1. Fetch real quiz status from backend
       try {
-        const quizInfoRes = await fetch(getApiUrl(`/admin/question-bank/quiz-info/lesson/${quizId}`), {
-          headers: getHeaders(),
-        });
+        const quizInfoRes = await authFetch(`/admin/question-bank/quiz-info/lesson/${quizId}`);
         if (quizInfoRes.ok) {
           const qInfoData = await quizInfoRes.json();
           const realStatus = qInfoData.data?.status || qInfoData.status;
@@ -255,10 +256,15 @@ export default function AdminQuizEditorPage({ params }: { params: Promise<{ quiz
         }
       } catch (e) {}
 
-      // 2. Fetch question bank items for this lesson
-      const res = await fetch(getApiUrl(`/admin/question-bank/lesson/${quizId}`), {
-        headers: getHeaders(),
-      });
+      // 2. Fetch question bank items for this lesson (auto-refreshes expired token)
+      const res = await authFetch(`/admin/question-bank/lesson/${quizId}`);
+
+      if (res.status === 401 || res.status === 403) {
+        setToast("⚠️ Phiên đăng nhập Admin đã hết hạn. Vui lòng đăng nhập lại tại /login!");
+        setQuestions([]);
+        return;
+      }
+
       let list: QuestionBankItem[] = [];
       if (res.ok) {
         const text = await res.text();
@@ -618,86 +624,128 @@ export default function AdminQuizEditorPage({ params }: { params: Promise<{ quiz
     if (filterCategory !== "ALL" && (q.category || "VOCAB") !== filterCategory) return false;
     if (filterType !== "ALL" && q.questionType !== filterType) return false;
     if (filterStatus !== "ALL" && q.status !== filterStatus) return false;
+    if (searchQuery.trim()) {
+      const s = searchQuery.toLowerCase();
+      if (!(q.prompt || "").toLowerCase().includes(s) && !(q.explanation || "").toLowerCase().includes(s)) {
+        return false;
+      }
+    }
     return true;
   });
+
+  const toggleExpand = (key: string) => {
+    setExpandedIds((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const getTypeLabel = (t: string) => {
+    switch (t) {
+      case "MULTIPLE_CHOICE": return "Trắc nghiệm";
+      case "KANJI_READING": return "Đọc Kanji";
+      case "LISTENING": return "Luyện nghe";
+      case "TYPING": return "Luyện gõ";
+      case "FILL_BLANK": return "Điền khuyết";
+      case "STAR_ORDER": return "Sắp xếp ★";
+      case "MATCHING": return "Nối cặp";
+      default: return "Trắc nghiệm";
+    }
+  };
+
+  const getDiffBadge = (d: string) => {
+    if (d === "EASY") return { label: "Dễ", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+    if (d === "HARD") return { label: "Khó", cls: "bg-rose-50 text-rose-700 border-rose-200" };
+    return { label: "Trung bình", cls: "bg-amber-50 text-amber-800 border-amber-200" };
+  };
 
   const activeCount = questions.filter((q) => q.status === "ACTIVE").length;
   const draftCount = questions.filter((q) => q.status === "DRAFT").length;
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#2C2421] p-6 sm:p-10 font-sans">
-      <div className="max-w-6xl mx-auto space-y-8">
-        {/* Navigation & Header - Japanese Dark Charcoal Banner */}
-        <div className="bg-gradient-to-r from-[#2C2421] via-[#3E322D] to-[#2C2421] border-2 border-[#4E3F39] p-6 sm:p-8 rounded-3xl text-white shadow-xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
-          <div className="flex items-start sm:items-center gap-4.5 z-10">
-            <Link
-              href="/admin/quizzes"
-              className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-2xl border border-white/20 transition-all cursor-pointer backdrop-blur-md hover:scale-105 shrink-0"
-              title="Quay lại danh sách Kho đề"
-            >
-              <ArrowLeft className="w-5 h-5" />
+    <div className="min-h-screen bg-[#FAF7F2] text-[#2C2421] p-4 sm:p-8 font-sans">
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Clean Breadcrumb & Header (No bulky banner) */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#8C7B70]">
+            <Link href="/admin/quizzes" className="hover:text-[#C65D4B] transition-colors flex items-center gap-1">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kho đề Quiz</span>
             </Link>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-black text-[#EADECF] bg-white/10 px-3.5 py-1 rounded-full border border-white/15 backdrop-blur-md">
-                  ⛩️ BÀI #{quizId} • KHO ĐỀ QUIZ NGỮ PHÁP 30 CÂU
-                </span>
-                <span className="text-[10px] font-black text-amber-300 bg-amber-500/20 px-2.5 py-0.5 rounded-full border border-amber-400/30">
-                  {questions.length} CÂU HỎI
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-sans font-black text-white tracking-normal">
-                Biên Tập Kho Đề Quiz Ngữ Pháp 30 Câu Bài #{quizId}
-              </h1>
-              <p className="text-xs text-[#D9CEB2] font-medium hidden sm:block">
-                Quản lý chi tiết từng dạng bài tập: Từ vựng, Kanji, Ngữ pháp & Đề thi tổng hợp.
-              </p>
-            </div>
+            <span>/</span>
+            <span className="text-[#231917] font-bold">Bài {quizId}</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0 z-10 w-full lg:w-auto justify-start sm:justify-end">
-            <button
-              onClick={() => handleAutoGenerateInEditor("ALL")}
-              disabled={autoGenerating}
-              className="px-4 py-3 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-black text-xs sm:text-sm rounded-2xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 hover:scale-105"
-              title="Tự động sinh trọn bộ 120 câu cho 4 chuyên mục"
-            >
-              <Zap className="w-4 h-4 text-amber-200 fill-amber-200" />
-              <span>{autoGenerating ? "Đang sinh..." : "⚡ Sinh Tự Động (120 câu)"}</span>
-            </button>
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-black text-[#231917] tracking-tight">
+                  Kho đề Quiz • Bài {quizId}
+                </h1>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    quizStatus === "PUBLISHED"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-amber-50 text-amber-700 border-amber-200"
+                  }`}
+                >
+                  {quizStatus === "PUBLISHED" ? "Đã xuất bản" : "Bản nháp"}
+                </span>
+              </div>
+              <p className="text-xs text-[#76685F] font-medium">
+                <strong className="text-[#231917]">{questions.length}</strong> câu hỏi •{" "}
+                <strong className="text-[#231917]">{activeCount}</strong> đang dùng •{" "}
+                <strong className="text-[#231917]">{draftCount}</strong> bản nháp
+              </p>
+            </div>
 
-            <button
-              onClick={() => openCreateModal("VOCAB")}
-              className="px-4 py-3 bg-[#C65D4B] hover:bg-[#B54F3E] text-white font-black text-xs sm:text-sm rounded-2xl shadow-md transition-all flex items-center gap-2 cursor-pointer hover:scale-105"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Thêm Câu Hỏi Thủ Công</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                onClick={() => openCreateModal(filterCategory === "ALL" ? "VOCAB" : (filterCategory as any))}
+                className="px-4 py-2.5 bg-[#C65D4B] hover:bg-[#B54F3E] text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Thêm câu hỏi</span>
+              </button>
 
-            <button
-              onClick={quizStatus === "PUBLISHED" ? handleUnpublishQuiz : handlePublishQuiz}
-              disabled={publishing}
-              className={`px-4 py-3 text-white font-black text-xs sm:text-sm rounded-2xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 hover:scale-105 ${
-                quizStatus === "PUBLISHED"
-                  ? "bg-gradient-to-r from-amber-600 via-rose-600 to-rose-700 hover:from-amber-700 hover:to-rose-800"
-                  : "bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800"
-              }`}
-            >
-              <ShieldCheck className="w-4.5 h-4.5 text-white" />
-              <span>
-                {publishing
-                  ? "Đang xử lý..."
-                  : quizStatus === "PUBLISHED"
-                  ? "🔴 Hủy Xuất Bản (Về Draft)"
-                  : "🟢 Xuất Bản Quiz"}
-              </span>
-            </button>
+              <button
+                onClick={() => handleAutoGenerateInEditor(filterCategory)}
+                disabled={autoGenerating}
+                className="px-4 py-2.5 bg-[#FFFDF9] hover:bg-[#F5EFE6] text-[#231917] font-bold text-xs rounded-xl border border-[#DED3C8] shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                title={filterCategory === "ALL" ? "Tự động sinh trọn bộ 120 câu" : "Tự động sinh 30 câu cho chuyên mục đang chọn"}
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-600" />
+                <span>
+                  {autoGenerating
+                    ? "Đang sinh..."
+                    : filterCategory === "ALL"
+                    ? "Sinh tự động (120 câu)"
+                    : "Sinh tự động (30 câu)"}
+                </span>
+              </button>
+
+              <button
+                onClick={quizStatus === "PUBLISHED" ? handleUnpublishQuiz : handlePublishQuiz}
+                disabled={publishing}
+                className={`px-4 py-2.5 font-bold text-xs rounded-xl border transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                  quizStatus === "PUBLISHED"
+                    ? "bg-white hover:bg-rose-50 text-rose-700 border-rose-200"
+                    : "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>
+                  {publishing
+                    ? "Đang xử lý..."
+                    : quizStatus === "PUBLISHED"
+                    ? "Hủy xuất bản"
+                    : "Xuất bản"}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Toast Notification Notice */}
         {toast && (
-          <div className="bg-emerald-50 border-2 border-emerald-300 text-emerald-900 p-4 rounded-2xl text-xs font-black flex justify-between items-center shadow-sm animate-fadeIn">
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl text-xs font-bold flex justify-between items-center shadow-2xs">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>{toast}</span>
@@ -706,448 +754,270 @@ export default function AdminQuizEditorPage({ params }: { params: Promise<{ quiz
           </div>
         )}
 
-        {/* Stat Summary Header */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white border-2 border-[#EADECF] p-5 rounded-3xl flex items-center justify-between shadow-2xs">
-            <div>
-              <span className="text-xs font-bold text-[#8C7B70] uppercase block">Tổng câu trong kho</span>
-              <strong className="text-2xl font-sans font-black text-[#231917]">{questions.length}</strong>
-            </div>
-            <Sparkles className="w-8 h-8 text-[#C65D4B]/40" />
-          </div>
-
-          <div className="bg-white border-2 border-emerald-200 p-5 rounded-3xl flex items-center justify-between shadow-2xs">
-            <div>
-              <span className="text-xs font-bold text-emerald-800 uppercase block">Đã duyệt (Active)</span>
-              <strong className="text-2xl font-sans font-black text-emerald-800">{activeCount}</strong>
-            </div>
-            <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-          </div>
-
-          <div className="bg-white border-2 border-amber-200 p-5 rounded-3xl flex items-center justify-between shadow-2xs">
-            <div>
-              <span className="text-xs font-bold text-amber-800 uppercase block">Chờ duyệt (Draft)</span>
-              <strong className="text-2xl font-sans font-black text-amber-800">{draftCount}</strong>
-            </div>
-            <AlertCircle className="w-8 h-8 text-amber-500" />
-          </div>
-        </div>
-
-        {/* 🌟 CATEGORY TABS CONTAINER - PHÂN TÁCH RIÊNG TỪNG MỤC BÀI TẬP */}
-        <div className="bg-white border-2 border-[#EADECF] p-3.5 rounded-3xl space-y-3 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EADECF] pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black text-[#C65D4B] uppercase tracking-wider flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#C65D4B]" />
-                QUẢN LÝ BÀI TẬP TÁCH RIÊNG THEO CHUYÊN MỤC:
-              </span>
-            </div>
-
-            <span className="text-xs font-bold text-[#8C7B70]">
-              Hiện có: <strong className="text-[#C65D4B]">{filteredQuestions.length}</strong> câu hỏi trong mục này
-            </span>
-          </div>
-
-          {/* Main 5 Tabs Selector */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {[
-              { id: "VOCAB", label: "📖 Từ Vựng", badge: "Flashcard • Gõ • Game 3D", color: "from-[#C65D4B] to-[#D85C4C]" },
-              { id: "KANJI", label: "✍️ Hán Tự Kanji", badge: "Nét vẽ • Đọc câu • Game 3D", color: "from-amber-600 to-yellow-600" },
-              { id: "GRAMMAR", label: "🧩 Ngữ Pháp", badge: "Cloze • Phản xạ • Ema Game", color: "from-emerald-600 to-teal-600" },
-              { id: "FULL", label: "🎯 Đề Tổng Hợp", badge: "Trắc nghiệm • ★ JLPT", color: "from-purple-600 to-indigo-600" },
-              { id: "ALL", label: "🌐 Tất Cả Kho Đề", badge: "Toàn bộ câu hỏi", color: "from-[#2C2421] to-[#4E3F39]" },
-            ].map((c) => {
-              const isActive = filterCategory === c.id;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => setFilterCategory(c.id)}
-                  className={`p-3 rounded-2xl border-2 font-black text-xs transition-all cursor-pointer text-left flex flex-col justify-between gap-1 ${
-                    isActive
-                      ? `bg-gradient-to-r ${c.color} text-white border-transparent shadow-md scale-[1.02]`
-                      : "bg-[#FAF7F2] border-[#EADECF] text-[#76685F] hover:bg-white hover:border-[#C65D4B]/60"
+        {/* Underline Category Tabs */}
+        <div className="flex items-center gap-6 border-b border-[#EADECF] overflow-x-auto scrollbar-none">
+          {[
+            { id: "VOCAB", label: "Từ vựng" },
+            { id: "KANJI", label: "Hán tự" },
+            { id: "GRAMMAR", label: "Ngữ pháp" },
+            { id: "FULL", label: "Tổng hợp" },
+            { id: "ALL", label: "Tất cả" },
+          ].map((c) => {
+            const isActive = filterCategory === c.id;
+            const catCount = c.id === "ALL"
+              ? questions.length
+              : questions.filter((q) => (q.category || "VOCAB") === c.id).length;
+            return (
+              <button
+                key={c.id}
+                onClick={() => setFilterCategory(c.id)}
+                className={`pb-3 text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap border-b-2 -mb-px ${
+                  isActive
+                    ? "border-[#C65D4B] text-[#C65D4B]"
+                    : "border-transparent text-[#76685F] hover:text-[#231917]"
+                }`}
+              >
+                <span>{c.label}</span>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                    isActive ? "bg-[#FFEFEA] text-[#C65D4B]" : "bg-[#EFE8DE] text-[#76685F]"
                   }`}
                 >
-                  <span className="text-sm font-black">{c.label}</span>
-                  <span className={`text-[10px] font-medium ${isActive ? "text-white/90" : "text-[#8C7B70]"}`}>
-                    {c.badge}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 📘 HDSD & DẠNG BÀI LUYỆN TẬP DÀNH RIÊNG CHO CHUYÊN MỤC ĐANG CHỌN */}
-        {filterCategory === "VOCAB" && (
-          <div className="bg-gradient-to-r from-orange-50 via-[#FFFDF9] to-orange-50/50 border-2 border-orange-200 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-200/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[#C65D4B] to-orange-500 text-white flex items-center justify-center font-bold shadow-xs">
-                  📖
-                </div>
-                <div>
-                  <h4 className="text-base font-black text-[#231917]">HƯỚNG DẪN SỬ DỤNG: BÀI TẬP TỪ VỰNG (VOCABULARY PRACTICE)</h4>
-                  <p className="text-xs text-[#76685F] font-medium">
-                    Quản lý các dạng bài tập ghi nhớ từ vựng, phản xạ gõ Romaji/Kana và Game 3D ghép thẻ.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openCreateModal("VOCAB")}
-                  className="px-4 py-2 bg-[#C65D4B] hover:bg-[#B54F3E] text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> + Thêm Bài Tập Từ Vựng
-                </button>
-                <button
-                  onClick={() => handleAutoGenerateInEditor("VOCAB")}
-                  disabled={autoGenerating}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Zap className="w-3.5 h-3.5" /> ⚡ Sinh Đề Từ Vựng (30 câu)
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-              <div className="bg-white border border-orange-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-[#C65D4B] block">1. 🎴 Thẻ 3D Flashcard</span>
-                <p className="text-[11px] text-[#76685F]">Lật thẻ 3D tự động lấy từ vựng bài học, tích hợp thuật toán lặp lại ngắt quãng (SRS).</p>
-              </div>
-              <div className="bg-white border border-orange-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-[#C65D4B] block">2. ⌨️ Luyện Gõ Romaji</span>
-                <p className="text-[11px] text-[#76685F]">Học viên nhập phiên âm Romaji/Kana. Hệ thống đối chiếu `validAnswers` để tự động chấm.</p>
-              </div>
-              <div className="bg-white border border-orange-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-[#C65D4B] block">3. 🎮 Game Ghép Thẻ 3D</span>
-                <p className="text-[11px] text-[#76685F]">Ghép 6 cặp từ Nhật - Nghĩa Việt trong 60 giây. Admin tạo câu hỏi dạng `MATCHING` hoặc `VOCAB`.</p>
-              </div>
-              <div className="bg-white border border-orange-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-[#C65D4B] block">4. 📝 Trắc Nghiệm & Audio</span>
-                <p className="text-[11px] text-[#76685F]">Chọn nghĩa Nhật➔Việt, Việt➔Nhật, nghe phát âm TTS `audioText` để chọn phương án đúng.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {filterCategory === "KANJI" && (
-          <div className="bg-gradient-to-r from-amber-50 via-[#FFFDF9] to-amber-50/50 border-2 border-amber-200 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-600 to-yellow-600 text-white flex items-center justify-center font-bold shadow-xs">
-                  ✍️
-                </div>
-                <div>
-                  <h4 className="text-base font-black text-[#231917]">HƯỚNG DẪN SỬ DỤNG: BÀI TẬP HÁN TỰ (KANJI PRACTICE)</h4>
-                  <p className="text-xs text-[#76685F] font-medium">
-                    Quản lý luyện viết nét Hán tự, đọc âm Onyomi/Kunyomi, đọc câu ngữ cảnh và Game 3D Kanji.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openCreateModal("KANJI")}
-                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> + Thêm Bài Tập Kanji
-                </button>
-                <button
-                  onClick={() => handleAutoGenerateInEditor("KANJI")}
-                  disabled={autoGenerating}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Zap className="w-3.5 h-3.5" /> ⚡ Sinh Đề Kanji (30 câu)
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-              <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-amber-800 block">1. ✏️ Nét Vẽ Canvas 3D</span>
-                <p className="text-[11px] text-[#76685F]">Luyện vẽ Hán tự trên Canvas interactive, kiểm tra đúng thứ tự nét và số nét (`strokeCount`).</p>
-              </div>
-              <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-amber-800 block">2. ⌨️ Gõ Romaji/Hiragana</span>
-                <p className="text-[11px] text-[#76685F]">Luyện gõ âm Hiragana của chữ Hán. Nhập danh sách đáp án chấp nhận trong `validAnswers`.</p>
-              </div>
-              <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-amber-800 block">3. 📖 Luyện Đọc Câu Hán Tự</span>
-                <p className="text-[11px] text-[#76685F]">Đọc chữ Kanji trong câu thực tế (Reading exercises). Chọn cách đọc Hiragana đúng.</p>
-              </div>
-              <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-amber-800 block">4. 🎮 Arcade Game 3D Kanji</span>
-                <p className="text-[11px] text-[#76685F]">Game ghép thẻ Hán tự với Âm Hán Việt tương ứng trong chế độ Đêm Toàn Màn Hình.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {filterCategory === "GRAMMAR" && (
-          <div className="bg-gradient-to-r from-emerald-50 via-[#FFFDF9] to-emerald-50/50 border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-600 text-white flex items-center justify-center font-bold shadow-xs">
-                  🧩
-                </div>
-                <div>
-                  <h4 className="text-base font-black text-[#231917]">HƯỚNG DẪN SỬ DỤNG: BÀI TẬP NGỮ PHÁP (GRAMMAR PRACTICE)</h4>
-                  <p className="text-xs text-[#76685F] font-medium">
-                    Quản lý luyện điền từ biến đổi Cloze, phản xạ hội thoại, Game xếp câu Ema & câu hỏi ★ JLPT.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openCreateModal("GRAMMAR")}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> + Thêm Bài Tập Ngữ Pháp
-                </button>
-                <button
-                  onClick={() => handleAutoGenerateInEditor("GRAMMAR")}
-                  disabled={autoGenerating}
-                  className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Zap className="w-3.5 h-3.5" /> ⚡ Sinh Đề Ngữ Pháp (30 câu)
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-              <div className="bg-white border border-emerald-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-emerald-800 block">1. ✏️ Cloze Transform</span>
-                <p className="text-[11px] text-[#76685F]">Luyện chia thể động từ/tính từ (V-ます ➔ V-て / V-ない). Nhập dạng biến đổi vào câu hỏi.</p>
-              </div>
-              <div className="bg-white border border-emerald-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-emerald-800 block">2. 💬 Conversational Reflex</span>
-                <p className="text-[11px] text-[#76685F]">Luyện phản xạ hỏi-đáp hội thoại theo ngữ cảnh mẫu ngữ pháp bài học.</p>
-              </div>
-              <div className="bg-white border border-emerald-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-emerald-800 block">3. ⛩️ Ema Sentence Game</span>
-                <p className="text-[11px] text-[#76685F]">Game kéo thả xếp các khối từ thành câu đúng cấu trúc ngữ pháp tiếng Nhật.</p>
-              </div>
-              <div className="bg-white border border-emerald-200 p-3 rounded-2xl space-y-1">
-                <span className="font-black text-emerald-800 block">4. ★ Sắp Xếp & Điền Trợ Từ</span>
-                <p className="text-[11px] text-[#76685F]">Câu hỏi điền trợ từ `_____` và câu hỏi xác định vị trí dấu Ngôi Sao `★` chuẩn thi JLPT.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {filterCategory === "FULL" && (
-          <div className="bg-gradient-to-r from-purple-50 via-[#FFFDF9] to-purple-50/50 border-2 border-purple-200 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-200/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-xs">
-                  🎯
-                </div>
-                <div>
-                  <h4 className="text-base font-black text-[#231917]">HƯỚNG DẪN SỬ DỤNG: ĐỀ THI TỔNG HỢP (FULL LESSON QUIZ)</h4>
-                  <p className="text-xs text-[#76685F] font-medium">
-                    Đề thi tổng hợp trộn lẫn các câu hỏi Từ vựng, Kanji & Ngữ pháp để đánh giá tổng quan bài học.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openCreateModal("FULL")}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> + Thêm Câu Đề Tổng Hợp
-                </button>
-                <button
-                  onClick={() => handleAutoGenerateInEditor("FULL")}
-                  disabled={autoGenerating}
-                  className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Zap className="w-3.5 h-3.5" /> ⚡ Sinh Đề Tổng Hợp (30 câu)
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Question List */}
-        {loading ? (
-          <div className="text-center py-20 text-[#76685F] font-bold">
-            <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-3 text-[#C65D4B]" />
-            Đang tải ngân hàng câu hỏi...
-          </div>
-        ) : filteredQuestions.length === 0 ? (
-          <div className="bg-white border-2 border-dashed border-[#EADECF] p-10 text-center rounded-3xl text-[#76685F] font-bold space-y-4 shadow-2xs">
-            <div className="space-y-1">
-              <p className="text-sm font-black text-[#231917]">
-                Chưa có câu hỏi nào thuộc chuyên mục 「 {filterCategory === "VOCAB" ? "Từ Vựng" : filterCategory === "KANJI" ? "Hán Tự" : filterCategory === "GRAMMAR" ? "Ngữ Pháp" : filterCategory === "FULL" ? "Đề Tổng Hợp" : "Tất cả"} 」.
-              </p>
-              <p className="text-xs text-[#8C7B70] font-medium">
-                Bạn có thể bấm nút Sinh Tự Động riêng bên dưới để tự động tạo bộ câu hỏi chuẩn N5 cho chuyên mục này!
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                onClick={() => handleAutoGenerateInEditor(filterCategory)}
-                disabled={autoGenerating}
-                className="px-5 py-3 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-white text-xs font-black rounded-2xl shadow-md cursor-pointer transition-all flex items-center gap-2 hover:scale-105 disabled:opacity-50"
-              >
-                <Zap className="w-4 h-4 text-amber-200 fill-amber-200" />
-                <span>
-                  {autoGenerating
-                    ? "Đang sinh câu hỏi..."
-                    : `⚡ Sinh Tự Động Ngay Cho Chuyên Mục ${
-                        filterCategory === "VOCAB" ? "Từ Vựng (30 câu)" : filterCategory === "KANJI" ? "Hán Tự (30 câu)" : filterCategory === "GRAMMAR" ? "Ngữ Pháp (30 câu)" : filterCategory === "FULL" ? "Đề Tổng Hợp (30 câu)" : "Tất Cả (120 câu)"
-                      }`}
+                  {catCount}
                 </span>
               </button>
+            );
+          })}
+        </div>
 
-              <button
-                onClick={() => openCreateModal(filterCategory === "ALL" ? "VOCAB" : (filterCategory as any))}
-                className="px-5 py-3 bg-[#C65D4B] text-white text-xs font-black rounded-2xl shadow-sm cursor-pointer hover:bg-[#B54F3E] transition-all hover:scale-105"
+        {/* Unified Question Table Card */}
+        <div className="bg-white border border-[#EADECF] rounded-2xl shadow-2xs overflow-hidden">
+          {/* Search & Filters Toolbar */}
+          <div className="p-4 border-b border-[#F2EAE0] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-[#8C7B70] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm câu hỏi..."
+                  className="w-full pl-9 pr-3 py-2 bg-[#FAF7F2] border border-[#EADECF] rounded-xl text-xs font-medium text-[#231917] placeholder-[#8C7B70] focus:outline-none focus:border-[#C65D4B]"
+                />
+              </div>
+
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="px-3 py-2 bg-[#FAF7F2] border border-[#EADECF] rounded-xl text-xs font-semibold text-[#56423E] focus:outline-none focus:border-[#C65D4B] cursor-pointer"
               >
-                + Thêm câu hỏi thủ công
-              </button>
+                <option value="ALL">Tất cả dạng</option>
+                <option value="MULTIPLE_CHOICE">Trắc nghiệm</option>
+                <option value="TYPING">Luyện gõ</option>
+                <option value="LISTENING">Luyện nghe</option>
+                <option value="KANJI_READING">Đọc Kanji</option>
+                <option value="FILL_BLANK">Điền khuyết</option>
+                <option value="STAR_ORDER">Sắp xếp ★</option>
+              </select>
+
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="px-3 py-2 bg-[#FAF7F2] border border-[#EADECF] rounded-xl text-xs font-semibold text-[#56423E] focus:outline-none focus:border-[#C65D4B] cursor-pointer"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="ACTIVE">Đang dùng</option>
+                <option value="DRAFT">Bản nháp</option>
+              </select>
             </div>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredQuestions.map((q, idx) => (
-              <div
-                key={q.questionId || idx}
-                className="bg-white border-2 border-[#EADECF] hover:border-[#C65D4B] rounded-3xl p-6 shadow-2xs hover:shadow-md transition-all space-y-4"
-              >
-                <div className="flex justify-between items-start gap-4">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-black text-[#C65D4B] bg-[#FAF3EB] px-3 py-1 rounded-full border border-[#EADECF]">
-                      Câu #{idx + 1}
-                    </span>
 
-                    {/* Category Badge */}
-                    <span className="text-xs font-black bg-amber-50 text-amber-900 px-3 py-0.5 rounded-full border border-amber-300">
-                      {q.category === "KANJI" 
-                        ? "✍️ Hán Tự Kanji" 
-                        : q.category === "GRAMMAR" 
-                        ? "🧩 Ngữ Pháp" 
-                        : q.category === "FULL" 
-                        ? "🎯 Đề Tổng Hợp" 
-                        : "📖 Từ Vựng"}
-                    </span>
-
-                    <span className="text-xs font-bold bg-blue-50 text-blue-800 px-3 py-0.5 rounded-full border border-blue-200">
-                      {q.questionType === "MULTIPLE_CHOICE"
-                        ? "Trắc nghiệm 📝"
-                        : q.questionType === "KANJI_READING"
-                        ? "Đọc Kanji ✍️"
-                        : q.questionType === "LISTENING"
-                        ? "Luyện Nghe 🔊"
-                        : q.questionType === "TYPING"
-                        ? "Luyện Gõ ⌨️"
-                        : q.questionType === "FILL_BLANK"
-                        ? "Điền Khuyết ✏️"
-                        : q.questionType === "STAR_ORDER"
-                        ? "Sắp Xếp ★ JLPT"
-                        : q.questionType === "MATCHING"
-                        ? "Nối Cặp 🔗"
-                        : "Trắc nghiệm 📝"}
-                    </span>
-
-                    <span className="text-[10px] font-bold bg-purple-50 text-purple-800 px-2.5 py-0.5 rounded-full border border-purple-200">
-                      Độ khó: {q.difficulty}
-                    </span>
-
-                    <span
-                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
-                        q.status === "ACTIVE"
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                          : "bg-amber-50 text-amber-800 border-amber-300"
-                      }`}
-                    >
-                      {q.status}
-                    </span>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {q.audioText && (
-                      <button
-                        type="button"
-                        onClick={() => playTestAudio(q.audioText!)}
-                        className="px-3 py-1.5 bg-[#FAF5F0] hover:bg-[#EFE8E1] text-[#76685F] border border-[#EADECF] font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer"
-                        title="Nghe thử âm thanh"
-                      >
-                        <Volume2 className="w-3.5 h-3.5 text-[#C65D4B]" />
-                        <span>Thử âm thanh</span>
-                      </button>
-                    )}
-
-                    {q.status === "DRAFT" && (
-                      <button
-                        onClick={() => handleApproveDraft(q)}
-                        className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1 cursor-pointer shadow-xs"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Duyệt ACTIVE</span>
-                      </button>
-                    )}
-
-                    <button
-                      onClick={() => openEditModal(q)}
-                      className="p-2 bg-[#FAF5F0] hover:bg-[#EFE8E1] text-[#56423E] border border-[#EADECF] rounded-xl cursor-pointer"
-                      title="Chỉnh sửa"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      onClick={() => q.questionId && handleDelete(q.questionId)}
-                      className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl cursor-pointer"
-                      title="Xóa câu hỏi"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Prompt */}
-                <h3 className="text-base font-sans font-black text-[#231917]">{q.prompt}</h3>
-
-                {/* Question Details */}
-                {q.questionType === "TYPING" ? (
-                  <div className="bg-[#FAF7F2] border border-[#EADECF] p-3 rounded-2xl text-xs space-y-1">
-                    <strong className="text-[#8C7B70]">Đáp án hợp lệ gõ Romaji/Kana:</strong>
-                    <p className="font-mono text-emerald-800 font-bold">{q.validAnswers}</p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-semibold">
-                    {q.options?.map((opt, oIdx) => (
-                      <div
-                        key={oIdx}
-                        className={`p-3.5 rounded-2xl border font-bold flex items-center justify-between ${
-                          opt.isCorrect
-                            ? "bg-emerald-50 border-emerald-400 text-emerald-900 shadow-2xs"
-                            : "bg-[#FAF7F2] border-[#EADECF] text-[#76685F]"
-                        }`}
-                      >
-                        <span>{opt.optionText}</span>
-                        {opt.isCorrect && <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 shrink-0" />}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {q.explanation && (
-                  <p className="text-xs text-[#76685F] font-medium pt-1">
-                    💡 Lời giải: {q.explanation}
-                  </p>
-                )}
+          {loading ? (
+            <div className="text-center py-16 text-[#76685F] font-semibold text-xs">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[#C65D4B]" />
+              Đang tải ngân hàng câu hỏi...
+            </div>
+          ) : filteredQuestions.length === 0 ? (
+            <div className="p-12 text-center text-[#76685F] space-y-3">
+              <p className="text-sm font-bold text-[#231917]">
+                Không có câu hỏi nào phù hợp trong mục này.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  onClick={() => handleAutoGenerateInEditor(filterCategory)}
+                  disabled={autoGenerating}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>{autoGenerating ? "Đang sinh..." : "Sinh tự động"}</span>
+                </button>
+                <button
+                  onClick={() => openCreateModal(filterCategory === "ALL" ? "VOCAB" : (filterCategory as any))}
+                  className="px-4 py-2 bg-[#C65D4B] hover:bg-[#B54F3E] text-white text-xs font-bold rounded-xl cursor-pointer transition-colors flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm câu hỏi</span>
+                </button>
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          ) : (
+            <div>
+              {/* Table Header */}
+              <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 bg-[#FAF7F2] border-b border-[#F2EAE0] text-[11px] font-bold text-[#8C7B70]">
+                <div className="col-span-6 pl-6">Câu hỏi</div>
+                <div className="col-span-2">Dạng</div>
+                <div className="col-span-1">Độ khó</div>
+                <div className="col-span-2">Trạng thái</div>
+                <div className="col-span-1 text-right">Thao tác</div>
+              </div>
+
+              {/* Expandable Question Rows */}
+              <div className="divide-y divide-[#F2EAE0]">
+                {filteredQuestions.map((q, idx) => {
+                  const rowKey = String(q.questionId || idx);
+                  const isExpanded = Boolean(expandedIds[rowKey]);
+                  const diff = getDiffBadge(q.difficulty);
+
+                  return (
+                    <div key={rowKey} className="transition-colors hover:bg-[#FFFDF9]">
+                      <div
+                        onClick={() => toggleExpand(rowKey)}
+                        className="grid grid-cols-1 md:grid-cols-12 gap-3 px-5 py-3.5 items-center cursor-pointer"
+                      >
+                        {/* Question Prompt */}
+                        <div className="md:col-span-6 flex items-center gap-2.5 min-w-0">
+                          <span className="text-[#8C7B70] shrink-0">
+                            {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                          </span>
+                          <span className="text-xs font-bold text-[#8C7B70] shrink-0">#{idx + 1}</span>
+                          <span className="text-xs sm:text-sm font-bold text-[#231917] truncate">
+                            {q.prompt}
+                          </span>
+                        </div>
+
+                        {/* Type */}
+                        <div className="md:col-span-2 flex items-center gap-1.5">
+                          <span className="text-[11px] font-semibold bg-[#F5EFE6] text-[#56423E] px-2.5 py-1 rounded-lg border border-[#EADECF]">
+                            {getTypeLabel(q.questionType)}
+                          </span>
+                        </div>
+
+                        {/* Difficulty */}
+                        <div className="md:col-span-1">
+                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${diff.cls}`}>
+                            {diff.label}
+                          </span>
+                        </div>
+
+                        {/* Status */}
+                        <div className="md:col-span-2 flex items-center gap-2">
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
+                              q.status === "ACTIVE"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-amber-50 text-amber-800 border-amber-200"
+                            }`}
+                          >
+                            {q.status === "ACTIVE" ? "Đang dùng" : "Bản nháp"}
+                          </span>
+                          {q.status === "DRAFT" && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleApproveDraft(q);
+                              }}
+                              className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                            >
+                              Duyệt
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Row Actions */}
+                        <div
+                          className="md:col-span-1 flex items-center justify-end gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {q.audioText && (
+                            <button
+                              type="button"
+                              onClick={() => playTestAudio(q.audioText!)}
+                              className="p-1.5 text-[#76685F] hover:text-[#C65D4B] hover:bg-[#FAF5F0] rounded-lg cursor-pointer"
+                              title="Nghe thử"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(q)}
+                            className="p-1.5 text-[#76685F] hover:text-[#231917] hover:bg-[#FAF5F0] rounded-lg cursor-pointer"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => q.questionId && handleDelete(q.questionId)}
+                            className="p-1.5 text-[#76685F] hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                            title="Xóa"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Expanded Detail Drawer */}
+                      {isExpanded && (
+                        <div className="px-5 pb-4 pt-1">
+                          <div className="bg-[#FAF7F2] border border-[#EADECF] rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                            <div className="space-y-1.5">
+                              <span className="text-[11px] font-bold text-[#8C7B70] block">
+                                {q.questionType === "TYPING" ? "Đáp án hợp lệ" : "Các phương án"}
+                              </span>
+                              {q.questionType === "TYPING" ? (
+                                <p className="font-mono font-bold text-[#231917] text-sm">{q.validAnswers || "-"}</p>
+                              ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  {q.options?.map((opt, oIdx) => (
+                                    <div
+                                      key={oIdx}
+                                      className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center justify-between ${
+                                        opt.isCorrect
+                                          ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                                          : "bg-white border-[#EADECF] text-[#56423E]"
+                                      }`}
+                                    >
+                                      <span className="truncate">{opt.optionText}</span>
+                                      {opt.isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" />}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="space-y-1.5 md:border-l md:border-[#EADECF] md:pl-4">
+                              <span className="text-[11px] font-bold text-[#8C7B70] block">Lời giải</span>
+                              <p className="text-[#231917] font-medium leading-relaxed">
+                                {q.explanation || "Chưa có lời giải chi tiết."}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Table Footer */}
+              <div className="px-5 py-3 bg-[#FAF7F2] border-t border-[#F2EAE0] text-xs font-semibold text-[#8C7B70]">
+                {filteredQuestions.length} câu hỏi
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Dynamic Category-Tailored Modal CRUD Form */}
         {showModal && (

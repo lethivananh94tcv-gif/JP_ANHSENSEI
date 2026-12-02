@@ -14,6 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping({"/admin/question-bank", "/api/v1/admin/question-bank"})
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminQuestionBankController {
 
     private final AdminQuestionBankService adminQuestionBankService;
@@ -102,7 +103,7 @@ public class AdminQuestionBankController {
         Long adminUserId = getUserIdFromAuth(authentication);
         int successCount = 0;
         int totalQuestionsGenerated = 0;
-        for (long lId = 1; lId <= 50; lId++) {
+        for (long lId = 1; lId <= 65; lId++) {
             try {
                 List<QuestionBank> generated;
                 if ("ALL".equalsIgnoreCase(mode) || "ALL_CATEGORIES".equalsIgnoreCase(mode)) {
@@ -138,7 +139,7 @@ public class AdminQuestionBankController {
     public ResponseEntity<ApiResponse<String>> publishAllQuizzes(Authentication authentication) {
         Long adminUserId = getUserIdFromAuth(authentication);
         int count = 0;
-        for (long lId = 1; lId <= 50; lId++) {
+        for (long lId = 1; lId <= 65; lId++) {
             try {
                 adminQuestionBankService.publishQuizForLesson(lId, adminUserId);
                 count++;

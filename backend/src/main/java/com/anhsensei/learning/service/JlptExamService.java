@@ -325,4 +325,95 @@ public class JlptExamService {
         report.put("questionBreakdown", questionBreakdown);
         return report;
     }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getAllExamsForAdmin() {
+        List<JlptExam> exams = examRepository.findAll();
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (JlptExam exam : exams) {
+            List<JlptExamVersion> versions = versionRepository.findByExamIdOrderByVersionNumberDesc(exam.getId());
+            List<Map<String, Object>> versionDtos = new ArrayList<>();
+
+            for (JlptExamVersion v : versions) {
+                List<JlptExamQuestion> qList = questionRepository.findByExamVersionIdOrderByGlobalIndexAsc(v.getId());
+                Map<Integer, Map<String, Object>> qMap = new LinkedHashMap<>();
+                for (JlptExamQuestion q : qList) {
+                    Map<String, Object> qDto = new LinkedHashMap<>();
+                    qDto.put("globalIndex", q.getGlobalIndex());
+                    qDto.put("localPdfNumber", q.getLocalPdfNumber());
+                    qDto.put("sectionType", q.getSectionType());
+                    qDto.put("snippet", q.getQuestionSnippet() != null ? q.getQuestionSnippet() : "");
+                    qDto.put("correctOption", q.getCorrectOption());
+                    qDto.put("optionText", q.getOptionText() != null ? q.getOptionText() : "");
+                    qDto.put("explanation", q.getExplanation() != null ? q.getExplanation() : "");
+                    qDto.put("audioScriptJa", q.getAudioScript() != null ? q.getAudioScript() : "");
+                    qMap.put(q.getGlobalIndex(), qDto);
+                }
+
+                Map<String, Object> vDto = new LinkedHashMap<>();
+                vDto.put("versionId", v.getId().toString());
+                vDto.put("versionNumber", v.getVersionNumber());
+                vDto.put("status", v.getStatus());
+                vDto.put("pdfUrl", v.getPdfUrl());
+                vDto.put("pdfFileName", v.getPdfUrl() != null ? v.getPdfUrl().substring(v.getPdfUrl().lastIndexOf('/') + 1) : "");
+                vDto.put("audioUrl", v.getAudioUrl() != null ? v.getAudioUrl() : "");
+                vDto.put("audioFileName", v.getAudioUrl() != null && v.getAudioUrl().contains("/") ? v.getAudioUrl().substring(v.getAudioUrl().lastIndexOf('/') + 1) : "");
+                vDto.put("durationMinutes", v.getDurationMinutes());
+                vDto.put("totalQuestions", qList.size());
+                vDto.put("changeLog", v.getChangeLog() != null ? v.getChangeLog() : "");
+                vDto.put("createdAt", v.getCreatedAt() != null ? v.getCreatedAt().toString() : "");
+                vDto.put("publishedAt", v.getPublishedAt() != null ? v.getPublishedAt().toString() : null);
+                vDto.put("questions", qMap);
+                versionDtos.add(vDto);
+            }
+
+            Map<String, Object> examDto = new LinkedHashMap<>();
+            examDto.put("id", exam.getId().toString());
+            examDto.put("examCode", exam.getCode());
+            examDto.put("level", exam.getLevelCode());
+            examDto.put("yearTitle", exam.getTitle());
+            examDto.put("activeVersionId", exam.getCurrentPublishedVersionId() != null
+                    ? exam.getCurrentPublishedVersionId().toString()
+                    : (!versionDtos.isEmpty() ? versionDtos.get(0).get("versionId") : ""));
+            examDto.put("versions", versionDtos);
+            result.add(examDto);
+        }
+
+        return result;
+    }
+
+    @Transactional
+    public Map<String, Object> updateVersionQuestions(UUID versionId, Map<Integer, Map<String, Object>> questions) {
+        if (!versionRepository.existsById(versionId)) {
+            throw new NoSuchElementException("Không tìm thấy phiên bản đề thi với ID: " + versionId);
+        }
+
+        int savedCount = 0;
+        for (Map.Entry<Integer, Map<String, Object>> entry : questions.entrySet()) {
+            int globalIdx = entry.getKey();
+            Map<String, Object> payload = entry.getValue();
+            JlptExamQuestion q = questionRepository.findByExamVersionIdAndGlobalIndex(versionId, globalIdx)
+                    .orElseGet(() -> {
+                        JlptExamQuestion created = new JlptExamQuestion();
+                        created.setExamVersionId(versionId);
+                        created.setGlobalIndex(globalIdx);
+                        created.setLocalPdfNumber(payload.get("localPdfNumber") instanceof Number n ? n.intValue() : globalIdx);
+                        created.setSectionType(payload.get("sectionType") != null ? payload.get("sectionType").toString() : "VOCAB");
+                        return created;
+                    });
+
+            if (payload.get("sectionType") != null) q.setSectionType(payload.get("sectionType").toString());
+            if (payload.get("snippet") != null) q.setQuestionSnippet(payload.get("snippet").toString());
+            if (payload.get("correctOption") instanceof Number n) q.setCorrectOption(n.intValue());
+            if (payload.get("optionText") != null) q.setOptionText(payload.get("optionText").toString());
+            if (payload.get("explanation") != null) q.setExplanation(payload.get("explanation").toString());
+            if (payload.get("audioScriptJa") != null) q.setAudioScript(payload.get("audioScriptJa").toString());
+
+            questionRepository.save(q);
+            savedCount++;
+        }
+
+        return Map.of("versionId", versionId.toString(), "savedCount", savedCount);
+    }
 }

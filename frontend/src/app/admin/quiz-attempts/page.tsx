@@ -5,7 +5,7 @@ import {
   Search, RefreshCw, Trophy, FileText, Sparkles, Clock, 
   CheckCircle2, XCircle, ChevronRight, X, RotateCcw, ChevronLeft, AlertTriangle
 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface AdminQuizAttemptDto {
   attemptId: number;
@@ -79,8 +79,8 @@ export default function AdminQuizAttemptsPage() {
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
       const [attemptsRes, statsRes] = await Promise.all([
-        fetch(getApiUrl("/admin/quiz-attempts"), { headers }).catch(() => null),
-        fetch(getApiUrl("/admin/quiz-attempts/stats"), { headers }).catch(() => null),
+        authFetch("/admin/quiz-attempts").catch(() => null),
+        authFetch("/admin/quiz-attempts/stats").catch(() => null),
       ]);
 
       if (attemptsRes && attemptsRes.ok) {
@@ -89,50 +89,8 @@ export default function AdminQuizAttemptsPage() {
           setAttempts(json.data);
         }
       } else {
-        // Mock fallback data if backend endpoint is unavailable
-        const mockList: AdminQuizAttemptDto[] = [
-          {
-            attemptId: 101,
-            userId: 2,
-            fullName: "Nguyễn Văn Học",
-            email: "hocvien01@gmail.com",
-            quizId: 1,
-            quizTitle: "Quiz Kiểm Tra Bài #1",
-            lessonId: 1,
-            lessonTitle: "Bài 1: Giới thiệu bản thân & Chào hỏi",
-            levelCode: "N5",
-            attemptNumber: 1,
-            score: 86.67,
-            correctCount: 26,
-            totalCount: 30,
-            passed: true,
-            startedAt: new Date(Date.now() - 3600000).toISOString(),
-            submittedAt: new Date(Date.now() - 3300000).toISOString(),
-            status: "SUBMITTED",
-            durationSeconds: 300,
-          },
-          {
-            attemptId: 102,
-            userId: 3,
-            fullName: "Trần Thị Minh",
-            email: "minhtran@gmail.com",
-            quizId: 1,
-            quizTitle: "Quiz Kiểm Tra Bài #1",
-            lessonId: 1,
-            lessonTitle: "Bài 1: Giới thiệu bản thân & Chào hỏi",
-            levelCode: "N5",
-            attemptNumber: 2,
-            score: 43.33,
-            correctCount: 13,
-            totalCount: 30,
-            passed: false,
-            startedAt: new Date(Date.now() - 7200000).toISOString(),
-            submittedAt: new Date(Date.now() - 6700000).toISOString(),
-            status: "SUBMITTED",
-            durationSeconds: 500,
-          },
-        ];
-        setAttempts(mockList);
+        setAttempts([]);
+        setError("Không thể tải danh sách kết quả Quiz từ máy chủ. Vui lòng kiểm tra phiên đăng nhập Admin.");
       }
 
       if (statsRes && statsRes.ok) {

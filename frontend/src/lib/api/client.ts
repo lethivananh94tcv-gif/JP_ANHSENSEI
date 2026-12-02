@@ -53,6 +53,85 @@ export const getAuthHeaders = (): Record<string, string> => {
   };
 };
 
+let refreshPromise: Promise<string | null> | null = null;
+
+/**
+ * Refreshes the 15-minute access token using the stored refresh_token.
+ * Uses an in-flight promise lock so concurrent requests share a single refresh call.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const refreshToken = localStorage.getItem("refresh_token");
+  if (!refreshToken) return null;
+
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(getApiUrl("/auth/refresh"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data?.accessToken) {
+        localStorage.setItem("access_token", data.accessToken);
+        localStorage.setItem("auth_token", data.accessToken);
+        if (data.refreshToken) {
+          localStorage.setItem("refresh_token", data.refreshToken);
+        }
+        return data.accessToken as string;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+/**
+ * Authenticated fetch wrapper that injects Bearer token and automatically
+ * refreshes expired access tokens once on 401/403 before returning the response.
+ */
+export async function authFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const buildHeaders = (overrideToken?: string | null): HeadersInit => {
+    const token = overrideToken ?? (typeof window !== "undefined"
+      ? (localStorage.getItem("access_token") || localStorage.getItem("auth_token"))
+      : null);
+    return {
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    };
+  };
+
+  const fullUrl = getApiUrl(endpoint);
+  let res = await fetch(fullUrl, {
+    cache: "no-store",
+    ...options,
+    headers: buildHeaders(),
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      res = await fetch(fullUrl, {
+        cache: "no-store",
+        ...options,
+        headers: buildHeaders(newToken),
+      });
+    }
+  }
+
+  return res;
+}
+
 export class ApiError extends Error {
   public status: number;
   public code: string;
@@ -98,7 +177,20 @@ export async function apiClient<T>(
   const fullUrl = getApiUrl(endpoint);
 
   try {
-    const response = await fetch(fullUrl, config);
+    let response = await fetch(fullUrl, config);
+
+    if (response.status === 401) {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        response = await fetch(fullUrl, {
+          ...config,
+          headers: {
+            ...headers,
+            Authorization: `Bearer ${newToken}`,
+          },
+        });
+      }
+    }
 
     if (!response.ok) {
       let errorData: ErrorResponse;

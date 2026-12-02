@@ -6,7 +6,7 @@ import {
   Sparkles, HelpCircle, Layers, CheckCircle2, AlertCircle, 
   RefreshCw, Zap, PlusCircle, ArrowRight, ShieldCheck, BookOpen, FileText, ChevronDown 
 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, getAuthHeaders, authFetch } from "@/lib/api/client";
 
 interface AdminLessonSummary {
   lessonId: number;
@@ -22,7 +22,7 @@ interface AdminLessonSummary {
 export default function AdminQuizzesListPage() {
   const [lessons, setLessons] = useState<AdminLessonSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"ALL" | "N5" | "N4">("ALL");
+  const [activeTab, setActiveTab] = useState<"ALL" | "N5" | "N4" | "N3">("ALL");
   const [generatingId, setGeneratingId] = useState<number | null>(null);
   const [generatingMode, setGeneratingMode] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -31,25 +31,26 @@ export default function AdminQuizzesListPage() {
   const fetchLessonSummaries = async () => {
     try {
       setLoading(true);
-      const list: AdminLessonSummary[] = Array.from({ length: 50 }, (_, idx) => {
-        const i = idx + 1;
-        const isN4 = i > 25;
-        const sOrder = isN4 ? i - 25 : i;
-        const lvl = isN4 ? "N4" : "N5";
-        return {
-          lessonId: i,
-          sortOrder: sOrder,
-          title: isN4 ? `Bài ${i}: Tiếng Nhật Trung Cấp N4 Bài #${sOrder}` : `Bài ${i}: Tiếng Nhật Sơ Cấp N5 Bài #${sOrder}`,
-          levelCode: lvl,
-          totalQuestions: 30,
-          activeQuestions: 30,
-          draftQuestions: 0,
-          quizStatus: "PUBLISHED" as const,
-        };
-      });
-      setLessons(list);
+      const res = await authFetch("/admin/question-bank/summary-all");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const data = json.data || json;
+      if (Array.isArray(data)) {
+        const list: AdminLessonSummary[] = data.map((item: any) => ({
+          lessonId: item.lessonId,
+          sortOrder: item.sortOrder || item.lessonId,
+          title: item.title || `Bài ${item.lessonId}: Tiếng Nhật ${item.levelCode || "N5"}`,
+          levelCode: item.levelCode || (item.lessonId > 50 ? "N3" : item.lessonId > 25 ? "N4" : "N5"),
+          totalQuestions: item.totalQuestions ?? 30,
+          activeQuestions: item.activeQuestions ?? 30,
+          draftQuestions: item.draftQuestions ?? 0,
+          quizStatus: (item.quizStatus || "PUBLISHED") as AdminLessonSummary["quizStatus"],
+        }));
+        setLessons(list);
+      }
     } catch (e) {
-      console.error("Lỗi tải danh sách Kho đề Admin:", e);
+      console.warn("Lỗi tải danh sách Kho đề Admin:", e);
+      setToastMessage("⚠️ Không thể tải danh sách Kho đề từ Backend.");
     } finally {
       setLoading(false);
     }
@@ -118,6 +119,7 @@ export default function AdminQuizzesListPage() {
   const filtered = lessons.filter((l) => {
     if (activeTab === "N5") return l.levelCode === "N5";
     if (activeTab === "N4") return l.levelCode === "N4";
+    if (activeTab === "N3") return l.levelCode === "N3";
     return true;
   });
 
@@ -132,7 +134,7 @@ export default function AdminQuizzesListPage() {
               <span>⛩️ ADMIN PORTAL • QUẢN LÝ KHO ĐỀ QUIZ NGỮ PHÁP 30 CÂU</span>
             </span>
             <h1 className="text-3xl sm:text-4xl font-sans font-black text-white tracking-normal">
-              Quản Lý Kho Đề Quiz Ngữ Pháp 30 Câu JLPT N5/N4
+              Quản Lý Kho Đề Quiz JLPT N5 / N4 / N3
             </h1>
             <p className="text-xs sm:text-sm text-[#D9CEB2] font-medium leading-relaxed">
               Tập trung quản lý kho đề bài thi 30 câu chuyên sâu Ngữ Pháp: <strong>Sắp xếp câu Star Order JLPT 🌟</strong>, <strong>Biến đổi thể động từ ✍️</strong>, <strong>Điền trợ từ & mẫu ngữ pháp 🧩</strong>.
@@ -145,7 +147,7 @@ export default function AdminQuizzesListPage() {
               className="px-5 py-3 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-900/30 transition-all flex items-center gap-2 cursor-pointer hover:scale-105"
             >
               <Zap className="w-4 h-4 text-emerald-200 fill-emerald-200" />
-              <span>🚀 Sinh Kho Đề Quiz Ngữ Pháp 30 Câu (50 Bài)</span>
+              <span>🚀 Sinh Kho Đề Quiz Tổng Hợp ({lessons.length} Bài)</span>
             </button>
 
             <button
@@ -180,7 +182,7 @@ export default function AdminQuizzesListPage() {
                   : "text-[#76685F] hover:text-[#231917] hover:bg-[#FAF5F0]"
               }`}
             >
-              Tất cả 50 Bài ({lessons.length})
+              Tất cả ({lessons.length})
             </button>
             <button
               onClick={() => setActiveTab("N5")}
@@ -201,6 +203,16 @@ export default function AdminQuizzesListPage() {
               }`}
             >
               Trình độ N4 (Bài 26 ➔ 50)
+            </button>
+            <button
+              onClick={() => setActiveTab("N3")}
+              className={`px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
+                activeTab === "N3" 
+                  ? "bg-[#C65D4B] text-white shadow-sm" 
+                  : "text-[#76685F] hover:text-[#231917] hover:bg-[#FAF5F0]"
+              }`}
+            >
+              Trình độ N3 (Bài 51 ➔ 65)
             </button>
           </div>
 

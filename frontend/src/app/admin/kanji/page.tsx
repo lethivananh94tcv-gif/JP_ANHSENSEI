@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Sparkles, PenTool, Layers, Keyboard, Gamepad2, ArrowRight, Zap, RefreshCw, BookOpen, CheckCircle2 } from "lucide-react";
+import { PenTool, ArrowRight, Zap, RefreshCw, CheckCircle2, Upload } from "lucide-react";
+import { getApiUrl, getAuthHeaders, authFetch } from "@/lib/api/client";
 
 interface KanjiLessonItem {
   lessonId: number;
@@ -18,31 +19,32 @@ interface KanjiLessonItem {
 export default function AdminKanjiPage() {
   const [lessons, setLessons] = useState<KanjiLessonItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"ALL" | "N5" | "N4">("ALL");
+  const [activeTab, setActiveTab] = useState<"ALL" | "N5" | "N4" | "N3">("ALL");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const fetchKanjiLessons = async () => {
     try {
       setLoading(true);
-      const list: KanjiLessonItem[] = Array.from({ length: 50 }, (_, idx) => {
-        const i = idx + 1;
-        const isN4 = i > 25;
-        const sOrder = isN4 ? i - 25 : i;
-        const lvl = isN4 ? "N4" : "N5";
-        return {
-          lessonId: i,
-          sortOrder: sOrder,
-          title: isN4 ? `Bài ${i}: Chuyên đề Hán Tự N4 Bài #${sOrder}` : `Bài ${i}: Chuyên đề Hán Tự N5 Bài #${sOrder}`,
-          levelCode: lvl,
-          totalKanji: 20,
-          totalReadingSentences: 15,
-          totalQuizQuestions: 30,
-          status: "PUBLISHED" as const,
-        };
-      });
-      setLessons(list);
+      const res = await authFetch("/admin/question-bank/summary-all");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const data = json.data || json;
+      if (Array.isArray(data)) {
+        const list: KanjiLessonItem[] = data.map((item: any) => ({
+          lessonId: item.lessonId,
+          sortOrder: item.sortOrder || item.lessonId,
+          title: item.title || `Bài ${item.lessonId}: Chuyên đề Hán Tự ${item.levelCode || "N5"}`,
+          levelCode: item.levelCode || (item.lessonId > 50 ? "N3" : item.lessonId > 25 ? "N4" : "N5"),
+          totalKanji: item.totalKanji || 20,
+          totalReadingSentences: item.totalReadingSentences || 15,
+          totalQuizQuestions: item.totalQuestions || 30,
+          status: (item.quizStatus === "PUBLISHED" || item.status === "PUBLISHED") ? "PUBLISHED" : "DRAFT",
+        }));
+        setLessons(list);
+      }
     } catch (e) {
-      console.error("Lỗi tải danh sách bài học Kanji:", e);
+      console.warn("Lỗi tải danh sách bài học Kanji:", e);
+      setToastMessage("⚠️ Không thể tải danh sách chuyên đề Kanji từ Backend.");
     } finally {
       setLoading(false);
     }
@@ -52,94 +54,53 @@ export default function AdminKanjiPage() {
     fetchKanjiLessons();
   }, []);
 
-  const handleAutoGenerateKanji = (lessonId: number) => {
-    setToastMessage(`⚡ Đã tự động sinh 20 Chữ Kanji, Bài tập Đọc câu & Quiz Hán Tự cho Bài #${lessonId}!`);
+  const handleAutoGenerateKanji = async (lessonId: number) => {
+    try {
+      const res = await fetch(getApiUrl(`/admin/question-bank/generate-30/lesson/${lessonId}?mode=KANJI`), {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setToastMessage(`⚡ Đã sinh 30 câu hỏi Quiz Hán Tự cho Bài #${lessonId}!`);
+      fetchKanjiLessons();
+    } catch (e) {
+      setToastMessage(`❌ Lỗi khi sinh câu hỏi Kanji cho Bài #${lessonId}!`);
+    }
     setTimeout(() => setToastMessage(null), 4000);
   };
 
   const filtered = lessons.filter((l) => {
     if (activeTab === "N5") return l.levelCode === "N5";
     if (activeTab === "N4") return l.levelCode === "N4";
+    if (activeTab === "N3") return l.levelCode === "N3";
     return true;
   });
 
   return (
-    <div className="space-y-8 font-sans">
-      {/* Header Banner - Dark Charcoal Theme */}
-      <div className="bg-gradient-to-r from-[#2C2421] via-[#3E322D] to-[#2C2421] border-2 border-[#4E3F39] p-6 sm:p-8 rounded-3xl shadow-xl text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden">
-        <div className="space-y-2.5 z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 text-[#EADECF] font-black text-[11px] border border-white/15 backdrop-blur-md">
-            <PenTool className="w-3.5 h-3.5 text-amber-400" />
-            <span>✍️ HỆ THỐNG QUẢN LÝ HÁN TỰ KANJI DÀNH RIÊNG CHO ADMIN</span>
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-sans font-black text-white tracking-normal">
-            Quản Lý Chuyên Đề & Luyện Tập Hán Tự
-          </h1>
-          <p className="text-xs sm:text-sm text-[#D9CEB2] font-medium leading-relaxed">
-            Quản lý độc lập từng chuyên đề Kanji: Chữ Hán, Âm Onyomi, Kunyomi, Âm Hán Việt, Canvas vẽ nét 3D, Gõ Hiragana, Luyện đọc câu ngữ cảnh & Arcade Game 3D Kanji.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0 z-10">
-          <Link
-            href="/admin/import"
-            className="px-5 py-3 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg transition-all flex items-center gap-2 cursor-pointer hover:scale-105"
-          >
-            <span>📥 Import Excel Hán Tự</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* ✍️ HDSD CHI TIẾT BÀI TẬP HÁN TỰ */}
-      <div className="bg-gradient-to-r from-amber-50 via-[#FFFDF9] to-amber-50/50 border-2 border-amber-200 rounded-3xl p-6 shadow-2xs space-y-3">
-        <div className="flex items-center gap-2.5 border-b border-amber-200/80 pb-3">
-          <div className="w-9 h-9 rounded-2xl bg-amber-600 text-white flex items-center justify-center font-bold text-base shadow-xs">
-            ✍️
+    <div className="space-y-6 font-sans">
+      {/* Compact Page Header */}
+      <div className="bg-white border border-[#EADECF] p-5 sm:p-6 rounded-2xl shadow-2xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+            <PenTool className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="text-base font-black text-[#231917]">HƯỚNG DẪN QUẢN LÝ HÁN TỰ KANJI & DẠNG BÀI LUYỆN TẬP</h4>
+            <h1 className="text-xl sm:text-2xl font-black text-[#231917] tracking-tight">
+              Quản Lý Hán Tự (Kanji)
+            </h1>
             <p className="text-xs text-[#76685F] font-medium">
-              Chữ Kanji nhập ở đây sẽ tự động phân nạp sang 5 dạng luyện tập tương ứng bên phía Học viên:
+              Danh sách chuyên đề Hán tự N5 – N3 và bài tập luyện viết, đọc, quiz.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
-          <div className="bg-white border border-amber-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <PenTool className="w-3.5 h-3.5" /> 1. Canvas Vẽ Nét 3D
-            </span>
-            <p className="text-[11px] text-[#76685F]">Luyện vẽ Hán tự trên Canvas interactive, kiểm tra đúng thứ tự nét & `strokeCount`.</p>
-          </div>
-
-          <div className="bg-white border border-amber-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <Keyboard className="w-3.5 h-3.5" /> 2. Gõ Hiragana Kanji
-            </span>
-            <p className="text-[11px] text-[#76685F]">Nhập âm Hiragana / Romaji phản xạ. Hệ thống tự động chấm theo `validAnswers`.</p>
-          </div>
-
-          <div className="bg-white border border-amber-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <BookOpen className="w-3.5 h-3.5" /> 3. Luyện Đọc Câu
-            </span>
-            <p className="text-[11px] text-[#76685F]">Đọc chữ Kanji ghép trong câu thực tế (Reading exercises). Chọn cách đọc đúng.</p>
-          </div>
-
-          <div className="bg-white border border-amber-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <Gamepad2 className="w-3.5 h-3.5" /> 4. Arcade Game 3D
-            </span>
-            <p className="text-[11px] text-[#76685F]">Game ghép thẻ Hán tự với Âm Hán Việt trong Chế độ Đêm Toàn Màn Hình.</p>
-          </div>
-
-          <div className="bg-white border border-amber-200 p-3.5 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> 5. Quiz Hán Tự
-            </span>
-            <p className="text-[11px] text-[#76685F]">Trắc nghiệm Âm Hán Việt, Onyomi, Kunyomi chuẩn đề JLPT.</p>
-          </div>
-        </div>
+        <Link
+          href="/admin/import"
+          className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 shrink-0"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Import Excel</span>
+        </Link>
       </div>
 
       {/* Toast Alert */}
@@ -156,7 +117,7 @@ export default function AdminKanjiPage() {
       {/* Filter Navigation Bar */}
       <div className="bg-white border-2 border-[#EADECF] p-2 rounded-2xl flex flex-wrap items-center justify-between shadow-2xs gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {["ALL", "N5", "N4"].map((tab) => (
+          {["ALL", "N5", "N4", "N3"].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab as any)}
@@ -166,7 +127,13 @@ export default function AdminKanjiPage() {
                   : "text-[#76685F] hover:text-[#231917] hover:bg-[#FAF5F0]"
               }`}
             >
-              {tab === "ALL" ? `Tất cả 50 Bài (${lessons.length})` : tab === "N5" ? "Trình độ N5 (Bài 1 ➔ 25)" : "Trình độ N4 (Bài 26 ➔ 50)"}
+              {tab === "ALL"
+                ? `Tất cả (${lessons.length})`
+                : tab === "N5"
+                ? "Trình độ N5 (Bài 1 ➔ 25)"
+                : tab === "N4"
+                ? "Trình độ N4 (Bài 26 ➔ 50)"
+                : "Trình độ N3 (Bài 51 ➔ 65)"}
             </button>
           ))}
         </div>

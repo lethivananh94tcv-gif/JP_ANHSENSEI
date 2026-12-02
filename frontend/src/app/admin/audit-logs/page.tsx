@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getApiUrl } from "@/lib/api/client";
+import { authFetch } from "@/lib/api/client";
 
 interface AuditLogItem {
   auditLogId: number;
@@ -34,9 +34,7 @@ export default function AdminAuditLogsPage() {
   const loadAuditLogs = async () => {
     setLoading(true);
     try {
-      const res = await fetch(getApiUrl(`/admin/audit-logs?page=${page}&size=20`), {
-        headers: getHeaders()
-      });
+      const res = await authFetch(`/admin/audit-logs?page=${page}&size=20`);
       if (res.ok) {
         const text = await res.text();
         if (text && text.trim()) {

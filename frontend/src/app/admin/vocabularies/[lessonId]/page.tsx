@@ -24,6 +24,7 @@ interface VocabularyItem {
   pairedVerbWord?: string;
   pairedVerbKana?: string;
   sortOrder?: number;
+  version?: number;
 }
 
 interface QuestionOptionItem {
@@ -65,6 +66,7 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
   const lessonId = resolvedParams.lessonId;
 
   const [vocabularies, setVocabularies] = useState<VocabularyItem[]>([]);
+  const [lessonMeta, setLessonMeta] = useState<{ title?: string; levelCode?: string; sortOrder?: number } | null>(null);
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -72,6 +74,7 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
 
   // Vocab Modal State
   const [showVocabModal, setShowVocabModal] = useState(false);
+  const [editingVocab, setEditingVocab] = useState<VocabularyItem | null>(null);
   const [vWord, setVWord] = useState("");
   const [vKana, setVKana] = useState("");
   const [vRomaji, setVRomaji] = useState("");
@@ -126,6 +129,19 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
     try {
       setLoading(true);
       const lNum = Number(lessonId) || 1;
+
+      // 0. Fetch Lesson Metadata
+      try {
+        const resL = await fetch(getApiUrl(`/admin/lessons/${lessonId}`), {
+          headers: getHeaders(),
+        });
+        if (resL.ok) {
+          const lData = await resL.json();
+          setLessonMeta(lData);
+        }
+      } catch (err) {
+        console.warn("Could not fetch lesson metadata:", err);
+      }
 
       // 1. Fetch Real Vocabularies from Backend
       let loadedVocabs: VocabularyItem[] = [];
@@ -298,7 +314,17 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
     }
   };
 
-  // Add Vocab
+  const openEditVocabModal = (v: VocabularyItem) => {
+    setEditingVocab(v);
+    setVWord(v.word || "");
+    setVKana(v.kana || "");
+    setVRomaji(v.romaji || "");
+    setVMeaning(v.meaningVi || "");
+    setVKanji(v.kanjiForm || "");
+    setShowVocabModal(true);
+  };
+
+  // Add / Update Vocab
   const handleSaveVocab = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vWord.trim() || !vMeaning.trim()) {
@@ -312,51 +338,38 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
       romaji: vRomaji.trim() || "",
       kanjiForm: vKanji.trim() || vWord.trim(),
       meaningVi: vMeaning.trim(),
-      partOfSpeech: "NOUN",
-      sortOrder: vocabularies.length + 1,
+      partOfSpeech: editingVocab?.partOfSpeech || "NOUN",
+      sortOrder: editingVocab?.sortOrder || vocabularies.length + 1,
+      ...(editingVocab ? { version: editingVocab.version ?? 1 } : {}),
     };
 
     try {
-      const res = await fetch(getApiUrl(`/admin/lessons/${lessonId}/vocabularies`), {
-        method: "POST",
+      const url = editingVocab
+        ? getApiUrl(`/admin/vocabularies/${editingVocab.vocabularyId}`)
+        : getApiUrl(`/admin/lessons/${lessonId}/vocabularies`);
+      const res = await fetch(url, {
+        method: editingVocab ? "PUT" : "POST",
         headers: getHeaders(),
         body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        showToast("✅ Đã lưu từ vựng vào cơ sở dữ liệu!");
-        fetchData();
-      } else {
-        const newItem: VocabularyItem = {
-          vocabularyId: Date.now(),
-          word: vWord,
-          kana: vKana || vWord,
-          romaji: vRomaji,
-          meaningVi: vMeaning,
-          audioText: vKana || vWord,
-        };
-        setVocabularies((prev) => [...prev, newItem]);
-        showToast("✅ Đã thêm từ vựng mới!");
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        showToast(`❌ ${errBody.message || "Không thể lưu từ vựng vào cơ sở dữ liệu!"}`);
+        return;
       }
+      showToast(editingVocab ? "✅ Đã cập nhật từ vựng trong cơ sở dữ liệu!" : "✅ Đã lưu từ vựng vào cơ sở dữ liệu!");
+      fetchData();
+      setShowVocabModal(false);
+      setEditingVocab(null);
+      setVWord("");
+      setVKana("");
+      setVRomaji("");
+      setVMeaning("");
+      setVKanji("");
     } catch (err) {
       console.error(err);
-      const newItem: VocabularyItem = {
-        vocabularyId: Date.now(),
-        word: vWord,
-        kana: vKana || vWord,
-        romaji: vRomaji,
-        meaningVi: vMeaning,
-        audioText: vKana || vWord,
-      };
-      setVocabularies((prev) => [...prev, newItem]);
-      showToast("✅ Đã thêm từ vựng mới!");
+      showToast("❌ Lỗi kết nối máy chủ khi lưu từ vựng!");
     }
-
-    setShowVocabModal(false);
-    setVWord("");
-    setVKana("");
-    setVRomaji("");
-    setVMeaning("");
-    setVKanji("");
   };
 
   const handleDeleteVocab = async (id: number) => {
@@ -485,11 +498,17 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
               Bài #{lessonId}
             </span>
             <span className="px-3 py-1 rounded-full bg-white/10 text-[#EADECF] font-black text-xs border border-white/15">
-              {Number(lessonId) > 25 ? `JLPT N4 (Bài ${Number(lessonId) - 25})` : `JLPT N5 (Bài ${lessonId})`}
+              {lessonMeta?.levelCode
+                ? `JLPT ${lessonMeta.levelCode} • Bài ${lessonMeta.sortOrder ?? lessonId}`
+                : Number(lessonId) > 50
+                ? `JLPT N3`
+                : Number(lessonId) > 25
+                ? `JLPT N4`
+                : `JLPT N5`}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Quản Lý Từ Vựng & Bộ Đề Bài #{lessonId}
+            {lessonMeta?.title || `Quản Lý Từ Vựng & Bộ Đề Bài #${lessonId}`}
           </h1>
           <p className="text-xs sm:text-sm text-[#D9CEB2] font-medium leading-relaxed">
             Hệ thống sinh đề tự động bám sát 100% danh sách từ vựng, kanji, âm đọc Hiragana, audio và ý nghĩa tiếng Việt của bài học.
@@ -592,13 +611,22 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
                       </span>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleDeleteVocab(v.vocabularyId)}
-                    className="p-1 text-[#8C7B70] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                    title="Xóa từ vựng"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => openEditVocabModal(v)}
+                      className="p-1 text-[#8C7B70] hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"
+                      title="Sửa từ vựng"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteVocab(v.vocabularyId)}
+                      className="p-1 text-[#8C7B70] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                      title="Xóa từ vựng"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -803,7 +831,10 @@ export default function AdminVocabularyLessonPage({ params }: { params: Promise<
               <div className="flex justify-end gap-2 pt-3 border-t border-[#EADECF]">
                 <button
                   type="button"
-                  onClick={() => setShowVocabModal(false)}
+                  onClick={() => {
+                    setShowVocabModal(false);
+                    setEditingVocab(null);
+                  }}
                   className="px-4 py-2 bg-[#FAF5F0] text-[#76685F] font-bold rounded-xl"
                 >
                   Hủy

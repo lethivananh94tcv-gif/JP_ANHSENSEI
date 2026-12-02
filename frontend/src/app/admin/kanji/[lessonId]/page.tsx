@@ -6,7 +6,7 @@ import {
   ArrowLeft, PenTool, Plus, Trash2, Edit3, CheckCircle2, Zap, RefreshCw, 
   Keyboard, Gamepad2, Sparkles, Layers, Check, X, BookOpen
 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 const getHeaders = () => {
   const headers: Record<string, string> = {
@@ -113,28 +113,26 @@ export default function AdminKanjiLessonPage({ params }: { params: Promise<{ les
       setLoading(true);
       const lNum = Number(lessonId) || 1;
 
+      const [resK, resQ] = await Promise.all([
+        authFetch(`/admin/lessons/${lessonId}/kanji`).catch(() => null),
+        authFetch(`/admin/question-bank/lesson/${lessonId}`).catch(() => null),
+      ]);
+
       let loadedKanjis: KanjiItem[] = [];
-      try {
-        const res = await fetch(getApiUrl(`/admin/lessons/${lessonId}/kanji`), {
-          headers: getHeaders(),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : (data.data || []);
-          if (list.length > 0) {
-            loadedKanjis = list.map((item: any) => ({
-              kanjiId: item.kanjiId || item.kanji?.kanjiId || item.id,
-              character: item.character || item.kanji?.character || "",
-              hanViet: item.hanViet || item.kanji?.hanViet || "",
-              onyomi: item.onyomi || item.kanji?.onyomi || "",
-              kunyomi: item.kunyomi || item.kanji?.kunyomi || "",
-              strokeCount: item.strokeCount || item.kanji?.strokeCount || 4,
-              meaningVi: item.meaningVi || item.kanji?.meaningVi || "",
-            }));
-          }
+      if (resK && resK.ok) {
+        const data = await resK.json();
+        const list = Array.isArray(data) ? data : (data.data || []);
+        if (list.length > 0) {
+          loadedKanjis = list.map((item: any) => ({
+            kanjiId: item.kanjiId || item.kanji?.kanjiId || item.id,
+            character: item.character || item.kanji?.character || "",
+            hanViet: item.hanViet || item.kanji?.hanViet || "",
+            onyomi: item.onyomi || item.kanji?.onyomi || "",
+            kunyomi: item.kunyomi || item.kanji?.kunyomi || "",
+            strokeCount: item.strokeCount || item.kanji?.strokeCount || 4,
+            meaningVi: item.meaningVi || item.kanji?.meaningVi || "",
+          }));
         }
-      } catch (err) {
-        console.warn("Could not fetch kanji from API:", err);
       }
 
       if (loadedKanjis.length === 0) {
@@ -145,25 +143,28 @@ export default function AdminKanjiLessonPage({ params }: { params: Promise<{ les
         { sentenceId: 1, japaneseText: `Bài #${lNum}: 窓（まど）が 開（あ）いています。`, readingKana: "まど が あいています。", meaningVi: `Cửa sổ đang mở (Bài #${lNum}).` },
       ];
 
-      const initialQuestions: QuestionItem[] = [
-        {
-          questionId: 301,
-          prompt: `Âm Hán Việt của Hán tự Bài #${lNum} 「 ${loadedKanjis[0]?.character || "開"} 」 là gì?`,
-          questionType: "MULTIPLE_CHOICE",
-          category: "KANJI",
-          options: [
-            { optionText: loadedKanjis[0]?.hanViet || "KHẢI", isCorrect: true },
-            { optionText: "BẢN", isCorrect: false },
-            { optionText: "NHÂN", isCorrect: false },
-            { optionText: "NGUYỆT", isCorrect: false },
-          ],
-          explanation: `Chữ ${loadedKanjis[0]?.character} có âm Hán Việt là ${loadedKanjis[0]?.hanViet}.`,
-        },
-      ];
+      let loadedQuestions: QuestionItem[] = [];
+      if (resQ && resQ.ok) {
+        const qData = await resQ.json();
+        const qList = qData?.data || qData?.content || (Array.isArray(qData) ? qData : []);
+        if (Array.isArray(qList)) {
+          loadedQuestions = qList
+            .filter((q: any) => (q.category || "KANJI") === "KANJI")
+            .map((q: any) => ({
+              questionId: q.questionId || q.id,
+              prompt: q.prompt || q.questionText || "",
+              questionType: q.questionType || "MULTIPLE_CHOICE",
+              category: q.category || "KANJI",
+              validAnswers: q.validAnswers,
+              explanation: q.explanation,
+              options: Array.isArray(q.options) ? q.options : [],
+            }));
+        }
+      }
 
       setKanjis(loadedKanjis);
       setReadingSentences(initialSentences);
-      setQuestions(initialQuestions);
+      setQuestions(loadedQuestions);
     } catch (e) {
       console.error(e);
     } finally {
@@ -296,107 +297,75 @@ export default function AdminKanjiLessonPage({ params }: { params: Promise<{ les
     }
   };
 
-  // Add Kanji Question
-  const handleAddQuestion = (e: React.FormEvent) => {
+  // Add Kanji Question (persisted to Backend QuestionBank)
+  const handleAddQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qPrompt.trim()) {
       alert("Vui lòng nhập đề bài câu hỏi!");
       return;
     }
 
-    const newQ: QuestionItem = {
-      questionId: Date.now(),
-      prompt: qPrompt,
+    const payload = {
+      prompt: qPrompt.trim(),
       questionType: qType,
       category: "KANJI",
-      explanation: qExpl,
-      validAnswers: qType === "TYPING" ? qValidAns : undefined,
+      difficulty: "MEDIUM",
+      status: "ACTIVE",
+      explanation: qExpl.trim(),
+      validAnswers: qType === "TYPING" ? qValidAns.trim() : undefined,
       options: qType !== "TYPING" ? [
-        { optionText: qOptA || "Phương án A", isCorrect: qCorrect === 0 },
-        { optionText: qOptB || "Phương án B", isCorrect: qCorrect === 1 },
-        { optionText: qOptC || "Phương án C", isCorrect: qCorrect === 2 },
-        { optionText: qOptD || "Phương án D", isCorrect: qCorrect === 3 },
-      ] : undefined,
+        { optionText: qOptA || "Phương án A", isCorrect: qCorrect === 0, sortOrder: 1 },
+        { optionText: qOptB || "Phương án B", isCorrect: qCorrect === 1, sortOrder: 2 },
+        { optionText: qOptC || "Phương án C", isCorrect: qCorrect === 2, sortOrder: 3 },
+        { optionText: qOptD || "Phương án D", isCorrect: qCorrect === 3, sortOrder: 4 },
+      ] : [],
     };
 
-    setQuestions((prev) => [...prev, newQ]);
-    setShowQModal(false);
-    setQPrompt("");
-    setQValidAns("");
-    setQExpl("");
-    showToast("Đã thêm câu hỏi Kanji mới thành công!");
-  };
-
-  const handleDeleteQuestion = (id?: number) => {
-    if (confirm("Bạn có chắc chắn muốn xóa câu hỏi Kanji này?")) {
-      setQuestions((prev) => prev.filter((q) => q.questionId !== id));
-      showToast("Đã xóa câu hỏi Kanji!");
+    try {
+      const res = await authFetch(`/admin/question-bank/lesson/${lessonId}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await fetchData();
+      setShowQModal(false);
+      setQPrompt("");
+      setQValidAns("");
+      setQExpl("");
+      showToast("✅ Đã lưu câu hỏi Kanji mới vào cơ sở dữ liệu!");
+    } catch {
+      showToast("❌ Không thể lưu câu hỏi Kanji lên Backend!");
     }
   };
 
-  // Auto Generate Kanji & 30 UNIQUE Exercises
-  const handleAutoGenerate = () => {
-    const autoKanjis: KanjiItem[] = [
-      { kanjiId: Date.now() + Math.floor(Math.random() * 10000), character: "水", hanViet: "THỦY", onyomi: "スイ", kunyomi: "みず", strokeCount: 4, meaningVi: "Nước" },
-      { kanjiId: Date.now() + Math.floor(Math.random() * 10000) + 1, character: "木", hanViet: "MỘC", onyomi: "ボク, モク", kunyomi: "き", strokeCount: 4, meaningVi: "Cây / Gỗ" },
-      { kanjiId: Date.now() + Math.floor(Math.random() * 10000) + 2, character: "金", hanViet: "KIM", onyomi: "キン", kunyomi: "かね", strokeCount: 8, meaningVi: "Vàng / Tiền" },
-    ];
+  const handleDeleteQuestion = async (id?: number) => {
+    if (!id) return;
+    if (confirm("Bạn có chắc chắn muốn xóa câu hỏi Kanji này?")) {
+      try {
+        const res = await authFetch(`/admin/question-bank/${id}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setQuestions((prev) => prev.filter((q) => q.questionId !== id));
+        showToast("🗑️ Đã xóa câu hỏi Kanji khỏi cơ sở dữ liệu!");
+      } catch {
+        showToast("❌ Không thể xóa câu hỏi Kanji!");
+      }
+    }
+  };
 
-    const kanjiQuestionTemplates = [
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「日」 là gì?", correct: "NHẬT", wrong: ["BẢN", "NHÂN", "NGUYỆT"], expl: "Chữ 日 có âm Hán Việt là NHẬT." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「本」 là gì?", correct: "BẢN", wrong: ["NHẬT", "HỎA", "THỦY"], expl: "Chữ 本 có âm Hán Việt là BẢN." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「人」 là gì?", correct: "NHÂN", wrong: ["NHẬT", "NGUYỆT", "MỘC"], expl: "Chữ 人 có âm Hán Việt là NHÂN." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「月」 là gì?", correct: "NGUYỆT", wrong: ["HỎA", "KIM", "THỦY"], expl: "Chữ 月 có âm Hán Việt là NGUYỆT." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「火」 là gì?", correct: "HỎA", wrong: ["THỦY", "MỘC", "THỔ"], expl: "Chữ 火 có âm Hán Việt là HỎA." },
-      { prompt: "Luyện gõ Hán tự: Nhập âm Hiragana của chữ 「日本」", type: "TYPING", validAns: "nihon, にほん", expl: "Phiên âm Hiragana là にほん (nihon)." },
-      { prompt: "Luyện gõ Hán tự: Nhập âm Hiragana của chữ 「日本人」", type: "TYPING", validAns: "nihonjin, にほんじん", expl: "Phiên âm Hiragana là にほんじん (nihonjin)." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「水」 là gì?", correct: "THỦY", wrong: ["HỎA", "KIM", "THỔ"], expl: "Chữ 水 có âm Hán Việt là THỦY." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「木」 là gì?", correct: "MỘC", wrong: ["KIM", "THỦY", "HỎA"], expl: "Chữ 木 có âm Hán Việt là MỘC." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「金」 là gì?", correct: "KIM", wrong: ["MỘC", "THỦY", "NHẬT"], expl: "Chữ 金 có âm Hán Việt là KIM." },
-      { prompt: "Luyện gõ Hán tự: Nhập âm Hiragana của từ 「日曜日」", type: "TYPING", validAns: "nichiyoubi, にちようび", expl: "Phiên âm Hiragana là にちようび (nichiyoubi)." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「土」 là gì?", correct: "THỔ", wrong: ["THỦY", "MỘC", "KIM"], expl: "Chữ 土 có âm Hán Việt là THỔ." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「山」 là gì?", correct: "SƠN", wrong: ["XUYÊN", "ĐIỀN", "THỦY"], expl: "Chữ 山 có âm Hán Việt là SƠN." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「川」 là gì?", correct: "XUYÊN", wrong: ["SƠN", "THỔ", "MỘC"], expl: "Chữ 川 có âm Hán Việt là XUYÊN." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「田」 là gì?", correct: "ĐIỀN", wrong: ["SƠN", "MỤC", "KHẨU"], expl: "Chữ 田 có âm Hán Việt là ĐIỀN." },
-      { prompt: "Luyện gõ Hán tự: Nhập âm Hiragana của từ 「富士山」", type: "TYPING", validAns: "fujisan, ふじさん", expl: "Phiên âm Hiragana là ふじさん (fujisan)." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「一」 là gì?", correct: "NHẤT", wrong: ["NHỊ", "TAM", "TỨ"], expl: "Chữ 一 có âm Hán Việt là NHẤT." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「二」 là gì?", correct: "NHỊ", wrong: ["NHẤT", "TAM", "NGŨ"], expl: "Chữ 二 có âm Hán Việt là NHỊ." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「三」 là gì?", correct: "TAM", wrong: ["NHẤT", "NHỊ", "TỨ"], expl: "Chữ 三 có âm Hán Việt là TAM." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「四」 là gì?", correct: "TỨ", wrong: ["TAM", "NGŨ", "LỤC"], expl: "Chữ 四 có âm Hán Việt là TỨ." },
-      { prompt: "Luyện gõ Hán tự: Nhập âm Hiragana của chữ 「一人」", type: "TYPING", validAns: "hitori, ひとり", expl: "Phiên âm Hiragana đặc biệt là ひとり (hitori)." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「五」 là gì?", correct: "NGŨ", wrong: ["TỨ", "LỤC", "THẤT"], expl: "Chữ 五 có âm Hán Việt là NGŨ." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「六」 là gì?", correct: "LỤC", wrong: ["NGŨ", "THẤT", "BÁT"], expl: "Chữ 六 có âm Hán Việt là LỤC." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「七」 là gì?", correct: "THẤT", wrong: ["LỤC", "BÁT", "CỬU"], expl: "Chữ 七 có âm Hán Việt là THẤT." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「八」 là gì?", correct: "BÁT", wrong: ["THẤT", "CỬU", "THẬP"], expl: "Chữ 八 có âm Hán Việt là BÁT." },
-      { prompt: "Luyện gõ Hán tự: Nhập âm Hiragana của chữ 「二人」", type: "TYPING", validAns: "futari, ふたり", expl: "Phiên âm Hiragana đặc biệt là ふたり (futari)." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「九」 là gì?", correct: "CỬU", wrong: ["BÁT", "THẬP", "NHẤT"], expl: "Chữ 九 có âm Hán Việt là CỬU." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「十」 là gì?", correct: "THẬP", wrong: ["CỬU", "BÁCH", "THIÊN"], expl: "Chữ 十 có âm Hán Việt là THẬP." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「百」 là gì?", correct: "BÁCH", wrong: ["THẬP", "THIÊN", "VẠN"], expl: "Chữ 百 có âm Hán Việt là BÁCH (trăm)." },
-      { prompt: "Âm Hán Việt chuẩn xác của chữ Kanji 「千」 là gì?", correct: "THIÊN", wrong: ["BÁCH", "VẠN", "NHẤT"], expl: "Chữ 千 có âm Hán Việt là THIÊN (nghìn)." },
-    ];
-
-    const generatedQuestions: QuestionItem[] = kanjiQuestionTemplates.map((tpl, idx) => {
-      const isTyping = tpl.type === "TYPING";
-
-      return {
-        questionId: Date.now() + idx + 100,
-        prompt: tpl.prompt,
-        questionType: isTyping ? "TYPING" : "MULTIPLE_CHOICE",
-        category: "KANJI",
-        validAnswers: isTyping ? tpl.validAns : undefined,
-        explanation: tpl.expl,
-        options: isTyping ? undefined : [
-          { optionText: tpl.correct || "Đúng", isCorrect: true },
-          { optionText: tpl.wrong ? tpl.wrong[0] : "Sai 1", isCorrect: false },
-          { optionText: tpl.wrong ? tpl.wrong[1] : "Sai 2", isCorrect: false },
-          { optionText: tpl.wrong ? tpl.wrong[2] : "Sai 3", isCorrect: false },
-        ].sort(() => Math.random() - 0.5),
-      };
-    });
-
-    setKanjis((prev) => [...prev, ...autoKanjis]);
-    setQuestions((prev) => [...generatedQuestions, ...prev]);
-    showToast("⚡ Đã tự động sinh 3 Hán tự & 30 ĐỀ THI QUIZ HÁN TỰ KHÁC NHAU 100% bên dưới!");
+  // Auto Generate 30 Kanji Quiz Exercises via Backend
+  const handleAutoGenerate = async () => {
+    try {
+      const res = await authFetch(`/admin/question-bank/generate-30/lesson/${lessonId}?mode=KANJI`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await fetchData();
+      showToast("⚡ Đã tự động sinh 30 câu hỏi Quiz Hán Tự vào cơ sở dữ liệu!");
+    } catch {
+      showToast("❌ Lỗi khi tự động sinh câu hỏi Kanji!");
+    }
   };
 
   return (
@@ -462,49 +431,6 @@ export default function AdminKanjiLessonPage({ params }: { params: Promise<{ les
           <button onClick={() => setToastMsg(null)} className="text-emerald-700 font-black cursor-pointer">✕</button>
         </div>
       )}
-
-      {/* ✍️ HDSD GUIDE BANNER FOR KANJI */}
-      <div className="bg-gradient-to-r from-amber-50 via-[#FFFDF9] to-amber-50/50 border-2 border-amber-200 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-3">
-        <div className="flex items-center gap-2.5 border-b border-amber-200/80 pb-3">
-          <div className="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
-            ✍️
-          </div>
-          <h4 className="text-sm font-black text-[#231917]">HƯỚNG DẪN QUẢN LÝ DỮ LIỆU & BÀI TẬP HÁN TỰ KANJI</h4>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
-          <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <PenTool className="w-3.5 h-3.5" /> 1. Canvas Vẽ Nét 3D
-            </span>
-            <p className="text-[11px] text-[#76685F]">Luyện vẽ Canvas interactive theo đúng số nét (`strokeCount`).</p>
-          </div>
-          <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <Keyboard className="w-3.5 h-3.5" /> 2. Gõ Hiragana Kanji
-            </span>
-            <p className="text-[11px] text-[#76685F]">Tạo bài tập `TYPING` nhập âm Hiragana phản xạ.</p>
-          </div>
-          <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <BookOpen className="w-3.5 h-3.5" /> 3. Luyện Đọc Câu
-            </span>
-            <p className="text-[11px] text-[#76685F]">Biên tập các câu ví dụ thực tế chứa Kanji cho học viên luyện đọc.</p>
-          </div>
-          <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <Gamepad2 className="w-3.5 h-3.5" /> 4. Arcade Game 3D
-            </span>
-            <p className="text-[11px] text-[#76685F]">Game ghép thẻ Kanji với âm Hán Việt tương ứng ở Chế Độ Đêm.</p>
-          </div>
-          <div className="bg-white border border-amber-200 p-3 rounded-2xl space-y-1">
-            <span className="font-black text-amber-800 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> 5. Quiz Hán Tự
-            </span>
-            <p className="text-[11px] text-[#76685F]">Trắc nghiệm Âm Hán Việt, Onyomi, Kunyomi chuẩn thi JLPT.</p>
-          </div>
-        </div>
-      </div>
 
       {/* SECTION 1: KANJI CHARACTERS MANAGEMENT */}
       <div className="bg-white border-2 border-[#EADECF] rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xs">

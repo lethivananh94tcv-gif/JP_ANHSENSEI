@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface LessonDto {
   lessonId: number;
@@ -43,10 +43,7 @@ export default function AdminLessonsPage() {
     try {
       setLoading(true);
       setError("");
-      const token = localStorage.getItem("access_token") || localStorage.getItem("auth_token");
-      const res = await fetch(getApiUrl(`/curriculum/levels/${levelId}/lessons`), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await authFetch(`/admin/levels/${levelId}/lessons`);
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem("access_token");
         localStorage.removeItem("auth_token");

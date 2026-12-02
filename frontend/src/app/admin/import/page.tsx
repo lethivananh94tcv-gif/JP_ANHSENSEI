@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface LevelDto {
   levelId: number;
@@ -63,7 +63,7 @@ export default function AdminImportPage() {
   };
 
   useEffect(() => {
-    fetch(getApiUrl("/curriculum/levels"), { headers: getHeaders() })
+    authFetch("/admin/levels")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
@@ -82,7 +82,7 @@ export default function AdminImportPage() {
       setLessons([]);
       return;
     }
-    fetch(getApiUrl(`/curriculum/levels/${selectedLevelId}/lessons`), { headers: getHeaders() })
+    authFetch(`/admin/levels/${selectedLevelId}/lessons`)
       .then((res) => res.json())
       .then((data) => setLessons(Array.isArray(data) ? data : []))
       .catch(() => setLessons([]));
@@ -214,7 +214,7 @@ export default function AdminImportPage() {
           if (res.ok) {
             createdJob = await res.json();
             const jobId = createdJob.importJobId || createdJob.id;
-            
+
             // Validate Endpoint
             const valRes = await fetch(`${endpoint}/${jobId}/validate`, {
               method: "POST",
@@ -224,7 +224,7 @@ export default function AdminImportPage() {
             if (valRes.ok) {
               const validatedJob = await valRes.json();
               setJob(validatedJob);
-              
+
               // Fetch validation errors if any
               try {
                 const errRes = await fetch(getApiUrl(`/admin/import-jobs/${jobId}/errors`), { headers: getHeaders() });
@@ -232,7 +232,7 @@ export default function AdminImportPage() {
                   const errList = await errRes.json();
                   setErrors(errList);
                 }
-              } catch (e) {}
+              } catch (e) { }
 
               setStep(2);
               if (validatedJob.invalidRows > 0) {
@@ -247,7 +247,7 @@ export default function AdminImportPage() {
           } else {
             lastErrText = await res.text();
           }
-        } catch (ignored) {}
+        } catch (ignored) { }
       }
 
       if (lastErrText) {
@@ -266,7 +266,7 @@ export default function AdminImportPage() {
     try {
       setLoading(true);
       setMsg("");
-      
+
       if (!job?.importJobId) {
         throw new Error("Không tìm thấy mã ImportJob hợp lệ.");
       }
@@ -293,7 +293,7 @@ export default function AdminImportPage() {
           } else {
             errDetail = await res.text();
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       if (success) {
@@ -336,13 +336,12 @@ export default function AdminImportPage() {
           ].map((st) => (
             <div
               key={st.n}
-              className={`p-3 rounded-xl border text-center transition-all ${
-                step === st.n
+              className={`p-3 rounded-xl border text-center transition-all ${step === st.n
                   ? "bg-[#C65D4B] text-white border-[#C65D4B] font-extrabold shadow-xs"
                   : step > st.n
-                  ? "bg-emerald-100 border-emerald-300 text-emerald-900 font-bold"
-                  : "bg-[#FAF3EB] border-[#DED3C8] text-[#8B6F5A] font-medium"
-              }`}
+                    ? "bg-emerald-100 border-emerald-300 text-emerald-900 font-bold"
+                    : "bg-[#FAF3EB] border-[#DED3C8] text-[#8B6F5A] font-medium"
+                }`}
             >
               <span className="text-xs">{st.title}</span>
             </div>
@@ -550,11 +549,10 @@ export default function AdminImportPage() {
               <button
                 onClick={handleCommit}
                 disabled={loading || Boolean(job.invalidRows && job.invalidRows > 0)}
-                className={`px-8 py-3 font-extrabold text-xs rounded-xl shadow-sm transition-all ${
-                  job.invalidRows && job.invalidRows > 0
+                className={`px-8 py-3 font-extrabold text-xs rounded-xl shadow-sm transition-all ${job.invalidRows && job.invalidRows > 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                     : "bg-[#C65D4B] hover:bg-[#a84c3c] text-white"
-                }`}
+                  }`}
               >
                 {loading ? "Đang Nạp Dữ Liệu..." : "Xác Nhận Nạp Vào DB ➔"}
               </button>

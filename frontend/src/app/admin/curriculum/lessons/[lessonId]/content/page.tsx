@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, getAuthHeaders } from "@/lib/api/client";
 
 interface VocabularyDto {
   vocabularyId: number;
@@ -73,6 +73,9 @@ export default function AdminLessonContentPage() {
   const [successMsg, setSuccessMsg] = useState("");
 
   // Data states
+  const [lessonLevelCode, setLessonLevelCode] = useState<string>("N5");
+  const [lessonLevelId, setLessonLevelId] = useState<number | null>(null);
+  const [lessonTitle, setLessonTitle] = useState<string>("");
   const [vocabularies, setVocabularies] = useState<VocabularyDto[]>([]);
   const [kanjis, setKanjis] = useState<LessonKanjiDto[]>([]);
   const [grammars, setGrammars] = useState<GrammarPointDto[]>([]);
@@ -175,15 +178,22 @@ export default function AdminLessonContentPage() {
   const fetchLessonDetails = useCallback(async () => {
     try {
       setError("");
-      const token = localStorage.getItem("access_token") || localStorage.getItem("auth_token");
-      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = getAuthHeaders();
 
-      const [vRes, kRes, gRes] = await Promise.all([
-        fetch(getApiUrl(`/curriculum/lessons/${lessonId}/vocabularies`), { headers }),
-        fetch(getApiUrl(`/curriculum/lessons/${lessonId}/kanji`), { headers }),
-        fetch(getApiUrl(`/curriculum/lessons/${lessonId}/grammar`), { headers }),
+      const [lRes, vRes, kRes, gRes, qRes] = await Promise.all([
+        fetch(getApiUrl(`/admin/lessons/${lessonId}`), { headers }),
+        fetch(getApiUrl(`/admin/lessons/${lessonId}/vocabularies`), { headers }),
+        fetch(getApiUrl(`/admin/lessons/${lessonId}/kanji`), { headers }),
+        fetch(getApiUrl(`/admin/lessons/${lessonId}/grammar`), { headers }),
+        fetch(getApiUrl(`/admin/question-bank/lesson/${lessonId}`), { headers }),
       ]);
 
+      if (lRes.ok) {
+        const lData = await lRes.json();
+        if (lData?.levelCode) setLessonLevelCode(lData.levelCode);
+        if (lData?.levelId) setLessonLevelId(lData.levelId);
+        if (lData?.title) setLessonTitle(lData.title);
+      }
       if (vRes.ok) {
         const text = await vRes.text();
         if (text && text.trim()) setVocabularies(JSON.parse(text));
@@ -196,8 +206,31 @@ export default function AdminLessonContentPage() {
         const text = await gRes.text();
         if (text && text.trim()) setGrammars(JSON.parse(text));
       }
+      if (qRes.ok) {
+        const qJson = await qRes.json();
+        const qList = qJson?.data || qJson;
+        if (Array.isArray(qList)) {
+          const mapped: QuizQuestionItem[] = qList.map((q: any) => {
+            const opts = Array.isArray(q.options) ? q.options : [];
+            const correctIdx = opts.findIndex((o: any) => o.isCorrect);
+            const labels: Array<"A" | "B" | "C" | "D"> = ["A", "B", "C", "D"];
+            return {
+              id: String(q.questionId || q.id),
+              questionText: q.questionText || "",
+              optionA: opts[0]?.optionText || "",
+              optionB: opts[1]?.optionText || "",
+              optionC: opts[2]?.optionText || "",
+              optionD: opts[3]?.optionText || "",
+              correctOption: labels[correctIdx >= 0 ? correctIdx : 0],
+              explanation: q.explanation || "",
+            };
+          });
+          setQuestionBank(mapped);
+        }
+      }
     } catch (err: any) {
       console.error("Lỗi tải thông tin bài học:", err);
+      setError("Không thể tải đầy đủ dữ liệu bài học từ máy chủ.");
     }
   }, [lessonId]);
 
@@ -284,92 +317,145 @@ export default function AdminLessonContentPage() {
   };
 
   // MANUAL CRUD HANDLERS (Vocab)
-  const handleAddVocab = (e: React.FormEvent) => {
+  const handleAddVocab = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vWord.trim() || !vMeaning.trim()) return;
+    setError("");
 
-    const newVocab: VocabularyDto = {
-      vocabularyId: Date.now(),
-      word: vWord,
-      kana: vKana || vWord,
-      kanjiForm: vKanjiForm,
-      meaningVi: vMeaning,
-      partOfSpeech: vPartOfSpeech,
-      sortOrder: vocabularies.length + 1,
-      status: "PUBLISHED",
-      version: 1,
-    };
-
-    setVocabularies((prev) => [...prev, newVocab]);
-    setShowVocabModal(false);
-    setVWord("");
-    setVKana("");
-    setVKanjiForm("");
-    setVMeaning("");
-    setSuccessMsg("Đã thêm từ vựng mới thủ công!");
-    setTimeout(() => setSuccessMsg(""), 3000);
+    try {
+      const res = await fetch(getApiUrl(`/admin/lessons/${lessonId}/vocabularies`), {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          word: vWord.trim(),
+          kana: (vKana || vWord).trim(),
+          kanjiForm: vKanjiForm.trim() || undefined,
+          meaningVi: vMeaning.trim(),
+          partOfSpeech: vPartOfSpeech.trim() || "Danh từ",
+          sortOrder: vocabularies.length + 1,
+        }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.message || "Không thể lưu từ vựng vào cơ sở dữ liệu.");
+      }
+      await fetchLessonDetails();
+      setShowVocabModal(false);
+      setVWord("");
+      setVKana("");
+      setVKanjiForm("");
+      setVMeaning("");
+      setSuccessMsg("Đã thêm từ vựng mới vào cơ sở dữ liệu!");
+      setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi khi thêm từ vựng.");
+    }
   };
 
-  const handleDeleteVocab = (id: number) => {
-    if (confirm("Bạn có chắc muốn xóa từ vựng này?")) {
+  const handleDeleteVocab = async (id: number) => {
+    if (!confirm("Bạn có chắc muốn lưu trữ/xóa từ vựng này?")) return;
+    try {
+      const res = await fetch(getApiUrl(`/admin/vocabularies/${id}/archive`), {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Không thể xóa từ vựng.");
       setVocabularies((prev) => prev.filter((v) => v.vocabularyId !== id));
-      setSuccessMsg("Đã xóa từ vựng!");
+      setSuccessMsg("Đã xóa từ vựng khỏi bài học!");
       setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi khi xóa từ vựng.");
     }
   };
 
   // MANUAL CRUD HANDLERS (Kanji)
-  const handleAddKanji = (e: React.FormEvent) => {
+  const handleAddKanji = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!kChar.trim() || !kMeaning.trim()) return;
+    setError("");
 
-    const newKanji: LessonKanjiDto = {
-      lessonId: parseInt(lessonId),
-      kanjiId: Date.now(),
-      character: kChar,
-      onyomi: kOnyomi,
-      kunyomi: kKunyomi,
-      meaningVi: kMeaning,
-      strokeCount: kStrokes,
-      sortOrder: kanjis.length + 1,
-    };
-
-    setKanjis((prev) => [...prev, newKanji]);
-    setShowKanjiModal(false);
-    setKChar("");
-    setKOnyomi("");
-    setKKunyomi("");
-    setKMeaning("");
-    setSuccessMsg("Đã thêm Kanji mới thủ công!");
-    setTimeout(() => setSuccessMsg(""), 3000);
+    try {
+      const headers = getAuthHeaders();
+      const createRes = await fetch(getApiUrl("/admin/kanji"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          character: kChar.trim(),
+          onyomi: kOnyomi.trim() || undefined,
+          kunyomi: kKunyomi.trim() || undefined,
+          meaningVi: kMeaning.trim(),
+          strokeCount: kStrokes || 4,
+          jlptLevel: lessonLevelCode,
+        }),
+      });
+      if (!createRes.ok) {
+        const errBody = await createRes.json().catch(() => ({}));
+        throw new Error(errBody.message || "Không thể tạo Kanji.");
+      }
+      const createdKanji = await createRes.json();
+      const attachRes = await fetch(getApiUrl(`/admin/lessons/${lessonId}/kanji`), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          kanjiId: createdKanji.kanjiId,
+          sortOrder: kanjis.length + 1,
+        }),
+      });
+      if (!attachRes.ok) {
+        const errBody = await attachRes.json().catch(() => ({}));
+        throw new Error(errBody.message || "Không thể gắn Kanji vào bài học.");
+      }
+      await fetchLessonDetails();
+      setShowKanjiModal(false);
+      setKChar("");
+      setKOnyomi("");
+      setKKunyomi("");
+      setKMeaning("");
+      setSuccessMsg("Đã thêm Kanji mới vào bài học!");
+      setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi khi thêm Kanji.");
+    }
   };
 
   // MANUAL CRUD HANDLERS (Grammar)
-  const handleAddGrammar = (e: React.FormEvent) => {
+  const handleAddGrammar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!gPattern.trim() || !gMeaning.trim()) return;
+    setError("");
 
-    const newGrammar: GrammarPointDto = {
-      grammarId: Date.now(),
-      pattern: gPattern,
-      meaning: gMeaning,
-      explanation: gExplanation,
-      jlptLevel: "N5",
-      sortOrder: grammars.length + 1,
-      status: "PUBLISHED",
-      version: 1,
-      examples: exJp ? [{ exampleId: Date.now(), japaneseText: exJp, reading: exFuri, meaningVi: exVi, sortOrder: 1 }] : [],
-    };
-
-    setGrammars((prev) => [...prev, newGrammar]);
-    setShowGrammarModal(false);
-    setGPattern("");
-    setGMeaning("");
-    setGExplanation("");
-    setExJp("");
-    setExVi("");
-    setSuccessMsg("Đã thêm mẫu Ngữ pháp mới thủ công!");
-    setTimeout(() => setSuccessMsg(""), 3000);
+    try {
+      const res = await fetch(getApiUrl(`/admin/lessons/${lessonId}/grammar`), {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          pattern: gPattern.trim(),
+          meaning: gMeaning.trim(),
+          explanation: (gExplanation || gMeaning).trim(),
+          jlptLevel: lessonLevelCode,
+          sortOrder: grammars.length + 1,
+          examples: exJp.trim()
+            ? [{ japaneseText: exJp.trim(), reading: exFuri.trim() || exJp.trim(), meaningVi: exVi.trim() || exJp.trim(), sortOrder: 1 }]
+            : [],
+        }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.message || "Không thể lưu mẫu ngữ pháp.");
+      }
+      await fetchLessonDetails();
+      setShowGrammarModal(false);
+      setGPattern("");
+      setGMeaning("");
+      setGExplanation("");
+      setExJp("");
+      setExFuri("");
+      setExVi("");
+      setSuccessMsg("Đã thêm mẫu Ngữ pháp mới vào cơ sở dữ liệu!");
+      setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi khi thêm ngữ pháp.");
+    }
   };
 
   // Quiz Question CRUD Handlers
@@ -397,56 +483,60 @@ export default function AdminLessonContentPage() {
     setShowQuestionModal(true);
   };
 
-  const handleDeleteQuestion = (id: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa câu hỏi này khỏi Kho Đề Thi?")) {
+  const handleDeleteQuestion = async (id: string) => {
+    if (!confirm("Bạn có chắc chắn muốn xóa câu hỏi này khỏi Kho Đề Thi?")) return;
+    try {
+      const res = await fetch(getApiUrl(`/admin/question-bank/${id}`), {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Không thể xóa câu hỏi.");
       setQuestionBank((prev) => prev.filter((q) => q.id !== id));
       setSuccessMsg("Đã xóa câu hỏi khỏi Kho Đề thành công!");
       setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi khi xóa câu hỏi.");
     }
   };
 
-  const handleSaveQuestion = (e: React.FormEvent) => {
+  const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qText.trim() || !qOptA.trim() || !qOptB.trim() || !qOptC.trim() || !qOptD.trim()) {
       alert("Vui lòng điền đầy đủ câu hỏi và 4 phương án A, B, C, D!");
       return;
     }
 
-    if (editingQId) {
-      setQuestionBank((prev) =>
-        prev.map((q) =>
-          q.id === editingQId
-            ? {
-                ...q,
-                questionText: qText,
-                optionA: qOptA,
-                optionB: qOptB,
-                optionC: qOptC,
-                optionD: qOptD,
-                correctOption: qCorrect,
-                explanation: qExpl,
-              }
-            : q
-        )
-      );
-      setSuccessMsg("Đã cập nhật câu hỏi thành công!");
-    } else {
-      const newQ: QuizQuestionItem = {
-        id: "q_" + Date.now(),
-        questionText: qText,
-        optionA: qOptA,
-        optionB: qOptB,
-        optionC: qOptC,
-        optionD: qOptD,
-        correctOption: qCorrect,
-        explanation: qExpl,
-      };
-      setQuestionBank((prev) => [...prev, newQ]);
-      setSuccessMsg("Đã thêm câu hỏi mới vào Kho Đề Thi!");
-    }
+    const payload = {
+      questionText: qText.trim(),
+      questionType: "MULTIPLE_CHOICE",
+      category: "VOCAB",
+      explanation: qExpl.trim(),
+      options: [
+        { optionText: qOptA.trim(), isCorrect: qCorrect === "A", sortOrder: 1 },
+        { optionText: qOptB.trim(), isCorrect: qCorrect === "B", sortOrder: 2 },
+        { optionText: qOptC.trim(), isCorrect: qCorrect === "C", sortOrder: 3 },
+        { optionText: qOptD.trim(), isCorrect: qCorrect === "D", sortOrder: 4 },
+      ],
+    };
 
-    setShowQuestionModal(false);
-    setTimeout(() => setSuccessMsg(""), 3000);
+    try {
+      const isEdit = Boolean(editingQId && !editingQId.startsWith("q_"));
+      const url = isEdit
+        ? getApiUrl(`/admin/question-bank/${editingQId}`)
+        : getApiUrl(`/admin/question-bank/lesson/${lessonId}`);
+      const res = await fetch(url, {
+        method: isEdit ? "PUT" : "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Không thể lưu câu hỏi vào Kho Đề Thi.");
+      await fetchLessonDetails();
+      setSuccessMsg(isEdit ? "Đã cập nhật câu hỏi thành công!" : "Đã thêm câu hỏi mới vào Kho Đề Thi!");
+      setShowQuestionModal(false);
+      setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi khi lưu câu hỏi.");
+    }
   };
 
   // Smart Auto-Generate Quiz Questions from Vocabulary List
@@ -497,20 +587,28 @@ export default function AdminLessonContentPage() {
         />
 
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between bg-[#FAF3EB] border border-[#DED3C8] px-5 py-3 rounded-2xl">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#8B6F5A]">
-            <Link href="/admin" className="hover:text-[#C65D4B] transition-colors">
-              Admin Portal
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FAF3EB] border border-[#DED3C8] px-5 py-3 rounded-2xl">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#8B6F5A] flex-wrap">
+            <Link href="/admin/curriculum" className="hover:text-[#C65D4B] transition-colors">
+              Chương Trình
             </Link>
             <span>/</span>
-            <span className="text-[#C65D4B] font-extrabold">Quản Lý Bài Học #{lessonId}</span>
+            {lessonLevelId && (
+              <>
+                <Link href={`/admin/curriculum/levels/${lessonLevelId}/lessons`} className="hover:text-[#C65D4B] transition-colors">
+                  {lessonLevelCode} • Danh sách bài học
+                </Link>
+                <span>/</span>
+              </>
+            )}
+            <span className="text-[#C65D4B] font-extrabold">{lessonTitle || `Bài Học #${lessonId}`}</span>
           </div>
 
           <Link
-            href="/admin"
+            href={lessonLevelId ? `/admin/curriculum/levels/${lessonLevelId}/lessons` : "/admin/curriculum"}
             className="px-4 py-2 bg-[#FFFDF9] hover:bg-[#C65D4B] border border-[#DED3C8] hover:border-[#C65D4B] text-[#56423E] hover:text-white font-extrabold text-xs rounded-xl transition-all shadow-2xs"
           >
-            Quay lại Portal
+            ← Quay lại Danh sách Bài học
           </Link>
         </div>
 
@@ -631,17 +729,6 @@ export default function AdminLessonContentPage() {
         {/* TAB 1: VOCABULARY MANAGEMENT */}
         {activeTab === "vocab" && (
           <div className="bg-[#FFFDF9] border border-[#DED3C8] rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
-            {/* HDSD Banner Vocab */}
-            <div className="bg-orange-50/80 border-2 border-orange-200 rounded-2xl p-4 sm:p-5 space-y-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-base">📖</span>
-                <h4 className="font-black text-orange-950 text-sm">HƯỚNG DẪN QUẢN LÝ TỪ VỰNG BÀI HỌC (VOCABULARY MANAGEMENT GUIDE)</h4>
-              </div>
-              <p className="text-[#76685F] font-semibold leading-relaxed">
-                Tất cả các từ vựng bạn thêm ở mục này sẽ tự động phân nạp sang 4 dạng bài tập bên phía Học viên: <strong className="text-[#C65D4B]">1. Lật thẻ 3D Flashcard & SRS</strong>, <strong className="text-[#C65D4B]">2. Luyện gõ Romaji/Kana</strong>, <strong className="text-[#C65D4B]">3. Game ghép thẻ 3D</strong> và <strong className="text-[#C65D4B]">4. Quiz trắc nghiệm từ vựng</strong>.
-              </p>
-            </div>
-
             <div className="flex justify-between items-center border-b border-[#DED3C8] pb-4">
               <div>
                 <h3 className="text-lg font-extrabold text-[#231917]">📖 Danh Sách Từ Vựng Bài #{lessonId}</h3>
@@ -664,7 +751,10 @@ export default function AdminLessonContentPage() {
                         #{idx + 1}
                       </span>
                       <h4 className="text-sm font-bold text-[#231917]">
-                        {v.word} <span className="text-xs text-[#76685F]">({v.kana})</span>
+                        {v.word}
+                        {v.kana && v.kana !== v.word && (
+                          <span className="text-xs text-[#76685F] ml-1.5">({v.kana})</span>
+                        )}
                       </h4>
                     </div>
                     <p className="text-xs text-[#C65D4B] font-semibold">💡 {v.meaningVi}</p>
@@ -685,17 +775,6 @@ export default function AdminLessonContentPage() {
         {/* TAB 2: KANJI MANAGEMENT */}
         {activeTab === "kanji" && (
           <div className="bg-[#FFFDF9] border border-[#DED3C8] rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
-            {/* HDSD Banner Kanji */}
-            <div className="bg-amber-50/80 border-2 border-amber-200 rounded-2xl p-4 sm:p-5 space-y-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-base">✍️</span>
-                <h4 className="font-black text-amber-950 text-sm">HƯỚNG DẪN QUẢN LÝ HÁN TỰ KANJI (KANJI MANAGEMENT GUIDE)</h4>
-              </div>
-              <p className="text-[#76685F] font-semibold leading-relaxed">
-                Tất cả Hán tự nhập ở đây sẽ tự động liên kết sang 5 dạng luyện tập của Learner: <strong className="text-amber-800">1. Canvas luyện vẽ nét 3D</strong>, <strong className="text-amber-800">2. Luyện gõ âm Hiragana</strong>, <strong className="text-amber-800">3. Luyện đọc câu Hán tự</strong>, <strong className="text-amber-800">4. Arcade Game 3D ghép thẻ Kanji</strong> và <strong className="text-amber-800">5. Quiz trắc nghiệm Kanji</strong>.
-              </p>
-            </div>
-
             <div className="flex justify-between items-center border-b border-[#DED3C8] pb-4">
               <div>
                 <h3 className="text-lg font-extrabold text-[#231917]">✍️ Danh Sách Hán Tự Kanji Bài #{lessonId}</h3>
@@ -729,17 +808,6 @@ export default function AdminLessonContentPage() {
         {/* TAB 3: GRAMMAR MANAGEMENT (MANUAL CRUD PRESERVED) */}
         {activeTab === "grammar" && (
           <div className="bg-[#FFFDF9] border border-[#DED3C8] rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
-            {/* HDSD Banner Grammar */}
-            <div className="bg-emerald-50/80 border-2 border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-base">🧩</span>
-                <h4 className="font-black text-emerald-950 text-sm">HƯỚNG DẪN QUẢN LÝ NGỮ PHÁP BÀI HỌC (GRAMMAR MANAGEMENT GUIDE)</h4>
-              </div>
-              <p className="text-[#76685F] font-semibold leading-relaxed">
-                Mẫu ngữ pháp & câu ví dụ sẽ tự động liên kết sang 4 dạng bài tập của Learner: <strong className="text-emerald-800">1. Cloze Transform điền từ chia thể</strong>, <strong className="text-emerald-800">2. Conversational Reflex phản xạ hội thoại</strong>, <strong className="text-emerald-800">3. Ema Game ghép khối từ xếp câu</strong> và <strong className="text-emerald-800">4. Quiz trắc nghiệm trợ từ/mẫu câu</strong>.
-              </p>
-            </div>
-
             <div className="flex justify-between items-center border-b border-[#DED3C8] pb-4">
               <div>
                 <h3 className="text-lg font-extrabold text-[#231917]">🧩 Danh Sách Mẫu Ngữ Pháp Bài #{lessonId}</h3>

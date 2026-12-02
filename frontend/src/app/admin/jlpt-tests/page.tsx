@@ -6,6 +6,7 @@ import {
   FileText, Volume2, Plus, Trash2, Key, Sparkles, CheckCircle2, ShieldCheck, 
   Layers, Search, BookOpen, Lightbulb, Save, X, Eye, GitBranch, ArrowRight, Check, History, Edit, FileSpreadsheet, Upload
 } from "lucide-react";
+import { getApiUrl, getAuthHeaders, authFetch } from "@/lib/api/client";
 import scannedExamData from "@/app/data/scanned_n4_exams.json";
 import official2010Data from "@/app/data/scanned_n4_2010_official_answers.json";
 import official2012Data from "@/app/data/scanned_n4_2012_official_answers.json";
@@ -321,12 +322,28 @@ export default function AdminJlptExamManagementPage() {
   const [exams, setExams] = useState<AdminJlptExam[]>(INITIAL_ADMIN_EXAMS);
 
   useEffect(() => {
-    const saved = localStorage.getItem("ADMIN_JLPT_EXAMS");
-    if (saved) {
+    const loadExams = async () => {
       try {
-        setExams(JSON.parse(saved));
-      } catch (e) {}
-    }
+        const res = await authFetch("/jlpt/exams");
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            setExams(data);
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("JLPT Exams API unavailable, falling back to local cache:", e);
+      }
+
+      const saved = localStorage.getItem("ADMIN_JLPT_EXAMS");
+      if (saved) {
+        try {
+          setExams(JSON.parse(saved));
+        } catch (e) {}
+      }
+    };
+    loadExams();
   }, []);
 
   const saveExamsToStorage = (newExams: AdminJlptExam[]) => {
@@ -472,7 +489,21 @@ export default function AdminJlptExamManagementPage() {
     }
   };
 
-  const handleUpdateVersionStatus = (examId: string, versionId: string, nextStatus: ExamStatus) => {
+  const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
+  const handleUpdateVersionStatus = async (examId: string, versionId: string, nextStatus: ExamStatus) => {
+    if (isUuid(versionId)) {
+      try {
+        const res = await authFetch(`/jlpt/exams/versions/${versionId}/status?status=${nextStatus}`, {
+          method: "PUT",
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (e) {
+        showToast("❌ Không thể cập nhật trạng thái phiên bản lên Backend!");
+        return;
+      }
+    }
+
     const updated = exams.map((ex) => {
       if (ex.id !== examId) return ex;
       const updatedVersions = ex.versions.map((ver) => {
@@ -495,13 +526,28 @@ export default function AdminJlptExamManagementPage() {
     showToast(`🎯 Đã chuyển trạng thái sang: ${nextStatus === "PUBLISHED" ? "🟢 Đã Phát Hành Cho Học Viên" : "🟡 Đã Đóng / Nháp"}`);
   };
 
-  const handleCreateNewVersion = (exam: AdminJlptExam) => {
+  const handleCreateNewVersion = async (exam: AdminJlptExam) => {
     const activeVer = exam.versions.find((v) => v.versionId === exam.activeVersionId) || exam.versions[0];
-    const newVerNumber = exam.versions.length + 1;
-    const newVersionId = `ver-${exam.id}-${newVerNumber}`;
+    let createdVersionId = `ver-${exam.id}-${exam.versions.length + 1}`;
+    let newVerNumber = exam.versions.length + 1;
+
+    if (isUuid(exam.id)) {
+      try {
+        const res = await authFetch(`/jlpt/exams/${exam.id}/versions`, {
+          method: "POST",
+        });
+        if (res.ok) {
+          const created = await res.json();
+          if (created?.id) createdVersionId = created.id;
+          if (created?.versionNumber) newVerNumber = created.versionNumber;
+        }
+      } catch (e) {
+        console.warn("Could not create version on backend:", e);
+      }
+    }
 
     const newVer: AdminJlptExamVersion = {
-      versionId: newVersionId,
+      versionId: createdVersionId,
       versionNumber: newVerNumber,
       status: "DRAFT",
       pdfUrl: activeVer.pdfUrl,
@@ -529,22 +575,34 @@ export default function AdminJlptExamManagementPage() {
     setSearchQuery("");
   };
 
-  const handleSaveVersionQuestions = () => {
+  const handleSaveVersionQuestions = async () => {
     if (!editingVersionExamId || !editingVersion) return;
 
-    setExams((prev) =>
-      prev.map((ex) => {
-        if (ex.id !== editingVersionExamId) return ex;
-        return {
-          ...ex,
-          versions: ex.versions.map((ver) =>
-            ver.versionId === editingVersion.versionId
-              ? { ...ver, questions: JSON.parse(JSON.stringify(tempQuestions)) }
-              : ver
-          ),
-        };
-      })
-    );
+    if (isUuid(editingVersion.versionId)) {
+      try {
+        const res = await authFetch(`/jlpt/exams/versions/${editingVersion.versionId}/questions`, {
+          method: "PUT",
+          body: JSON.stringify(tempQuestions),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (e) {
+        showToast("❌ Không thể lưu danh sách câu hỏi lên Backend!");
+        return;
+      }
+    }
+
+    const updated = exams.map((ex) => {
+      if (ex.id !== editingVersionExamId) return ex;
+      return {
+        ...ex,
+        versions: ex.versions.map((ver) =>
+          ver.versionId === editingVersion.versionId
+            ? { ...ver, questions: JSON.parse(JSON.stringify(tempQuestions)) }
+            : ver
+        ),
+      };
+    });
+    saveExamsToStorage(updated);
 
     setEditingVersion(null);
     setEditingVersionExamId(null);

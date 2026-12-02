@@ -90,10 +90,13 @@ public class AdminQuestionBankService {
     public List<Map<String, Object>> getAllLessonsSummary() {
         List<Map<String, Object>> result = new ArrayList<>();
         List<Lesson> lessons = lessonRepository.findAll().stream()
-                .filter(l -> l.getDeletedAt() == null && l.getLevel() != null && ("N5".equalsIgnoreCase(l.getLevel().getCode()) || "N4".equalsIgnoreCase(l.getLevel().getCode())))
+                .filter(l -> l.getDeletedAt() == null && l.getLevel() != null && (
+                        "N5".equalsIgnoreCase(l.getLevel().getCode())
+                        || "N4".equalsIgnoreCase(l.getLevel().getCode())
+                        || "N3".equalsIgnoreCase(l.getLevel().getCode())))
                 .sorted((l1, l2) -> {
-                    int lvl1 = "N5".equalsIgnoreCase(l1.getLevel().getCode()) ? 1 : 2;
-                    int lvl2 = "N5".equalsIgnoreCase(l2.getLevel().getCode()) ? 1 : 2;
+                    int lvl1 = "N5".equalsIgnoreCase(l1.getLevel().getCode()) ? 1 : ("N4".equalsIgnoreCase(l1.getLevel().getCode()) ? 2 : 3);
+                    int lvl2 = "N5".equalsIgnoreCase(l2.getLevel().getCode()) ? 1 : ("N4".equalsIgnoreCase(l2.getLevel().getCode()) ? 2 : 3);
                     if (lvl1 != lvl2) return Integer.compare(lvl1, lvl2);
                     return Integer.compare(l1.getSortOrder() != null ? l1.getSortOrder() : 0, l2.getSortOrder() != null ? l2.getSortOrder() : 0);
                 })
@@ -134,7 +137,8 @@ public class AdminQuestionBankService {
             String qStatus = quizStatusMap.getOrDefault(realLessonId, "PUBLISHED");
 
             Map<String, Object> map = new HashMap<>();
-            map.put("lessonId", lessonNum);
+            map.put("lessonId", realLessonId);
+            map.put("lessonNumber", lessonNum);
             map.put("canonicalLessonId", realLessonId);
             map.put("sortOrder", l.getSortOrder());
             map.put("title", l.getTitle());

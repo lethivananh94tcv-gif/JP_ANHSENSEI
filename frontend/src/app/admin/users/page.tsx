@@ -8,7 +8,7 @@ import {
   Lock, Unlock, ArrowUpRight, ArrowDownRight, ShoppingBag, 
   HelpCircle, ChevronLeft, ChevronRight, X, ShieldAlert, LogIn
 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface UserItem {
   userId: number;
@@ -32,7 +32,8 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [page, setPage] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
-  const [totalElements, setTotalElements] = useState<number>(58);
+  const [totalElements, setTotalElements] = useState<number>(0);
+  const [userStats, setUserStats] = useState<{ totalUsers: number; activeCount: number; lockedCount: number; pendingCount: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [classFilter, setClassFilter] = useState<string>("ALL");
@@ -111,9 +112,22 @@ export default function AdminUsersPage() {
     let list: UserItem[] = [];
 
     try {
-      const res = await fetch(getApiUrl(`/admin/users?page=${page}&size=10`), {
-        headers: getHeaders()
-      });
+      const [res, statsRes] = await Promise.all([
+        authFetch(`/admin/users?page=${page}&size=10`),
+        authFetch("/admin/users/stats").catch(() => null),
+      ]);
+
+      if (statsRes && statsRes.ok) {
+        const sData = await statsRes.json().catch(() => null);
+        if (sData && typeof sData === "object") {
+          setUserStats({
+            totalUsers: sData.totalUsers ?? 0,
+            activeCount: sData.activeCount ?? 0,
+            lockedCount: sData.lockedCount ?? 0,
+            pendingCount: sData.pendingCount ?? 0,
+          });
+        }
+      }
 
       if (res.status === 401 || res.status === 403) {
         setShowAuthModal(true);
@@ -270,11 +284,11 @@ export default function AdminUsersPage() {
     return matchesSearch && matchesStatus && matchesLevel && matchesClass;
   });
 
-  // Calculate Stat Cards based on actual data
-  const totalCount = totalElements > 0 ? totalElements : users.length;
-  const activeCount = users.filter(u => u.status === "ACTIVE").length || Math.floor(totalCount * 0.8);
-  const inactiveCount = users.filter(u => u.status !== "ACTIVE").length || Math.floor(totalCount * 0.2);
-  const completedCount = Math.floor(totalCount * 0.35);
+  // Calculate Stat Cards based on actual DB stats
+  const totalCount = userStats?.totalUsers ?? (totalElements > 0 ? totalElements : users.length);
+  const activeCount = userStats?.activeCount ?? users.filter(u => u.status === "ACTIVE").length;
+  const inactiveCount = (userStats ? (userStats.lockedCount + userStats.pendingCount) : users.filter(u => u.status !== "ACTIVE").length);
+  const completedCount = users.filter(u => Boolean(u.lastLoginAt)).length;
 
   // Level Badge Colors
   const getLevelBadgeClass = (level?: string) => {
@@ -295,57 +309,28 @@ export default function AdminUsersPage() {
 
   return (
     <div className="min-h-screen bg-[#F8F4EE] text-[#2D2623] pb-12">
-      {/* 1. TOP HEADER BAR */}
-      <header className="bg-[#FFFDF9] border-b border-[#EFE8DE] px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 sticky top-0 z-30 shadow-2xs">
-        {/* Title / Breadcrumb */}
+      {/* 1. PAGE HEADER BAR */}
+      <div className="bg-[#FFFDF9] border-b border-[#EFE8DE] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl shadow-2xs">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-[#2D2623]">
-            Dashboard
+            Quản Lý Học Viên
           </h1>
           <p className="text-xs font-semibold text-[#8C7B70]">
-            Tổng quan hệ thống
+            Theo dõi tài khoản, trạng thái xác thực và khóa/mở khóa học viên
           </p>
         </div>
 
-        {/* Header Search & Actions */}
-        <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
-          {/* Global Search Bar */}
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-[#A69990] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm học viên, lớp, khóa học..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-[#F6F1EA] border border-[#EBE1D5] rounded-full text-xs text-[#2D2623] placeholder-[#A69990] focus:outline-none focus:ring-2 focus:ring-[#C65D4B]/30 focus:border-[#C65D4B] transition-all"
-            />
-          </div>
-
-          {/* Notification Bell */}
-          <button 
-            type="button"
-            className="p-2.5 bg-[#F6F1EA] hover:bg-[#EFE7DC] border border-[#EBE1D5] text-[#6E5E56] rounded-full relative transition-all cursor-pointer shrink-0"
-            title="Thông báo"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="w-4 h-4 bg-[#C65D4B] text-white text-[9px] font-bold rounded-full flex items-center justify-center absolute -top-1 -right-1 shadow-2xs">
-              3
-            </span>
-          </button>
-
-          {/* User Profile Badge */}
-          <div className="flex items-center gap-2.5 pl-2 border-l border-[#EFE8DE] shrink-0">
-            <div className="w-9 h-9 rounded-full bg-[#F3DCD5] border border-[#E8C4B8] overflow-hidden flex items-center justify-center text-xs font-extrabold text-[#C65D4B] shadow-2xs">
-              <span className="text-base">👩‍🏫</span>
-            </div>
-            <div className="hidden sm:block text-left">
-              <div className="text-xs font-bold text-[#2D2623]">VanhLeN4</div>
-              <div className="text-[10px] font-semibold text-[#8C7B70]">Admin</div>
-            </div>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8C7B70] hidden sm:block" />
-          </div>
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-[#A69990] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Tìm kiếm học viên, email, ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 bg-[#F6F1EA] border border-[#EBE1D5] rounded-full text-xs text-[#2D2623] placeholder-[#A69990] focus:outline-none focus:ring-2 focus:ring-[#C65D4B]/30 focus:border-[#C65D4B] transition-all"
+          />
         </div>
-      </header>
+      </div>
 
       {/* Main Page Container */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">

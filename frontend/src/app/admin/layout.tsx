@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { 
   Bell, Settings, Plus, ExternalLink, User as UserIcon, LogOut, 
   LayoutDashboard, BookOpen, Layers, Users, BarChart3, FileSpreadsheet, 
-  ShieldCheck, ChevronRight, PenTool, Puzzle, Target, Search, UserCheck,
+  ShieldCheck, ChevronRight, PenTool, Puzzle, Target, Search,
   Sparkles, Command, SlidersHorizontal, Activity
 } from "lucide-react";
 
@@ -86,24 +86,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           icon: Users,
           href: "/admin/users",
           active: pathname.startsWith("/admin/users") || pathname.startsWith("/admin/hoc-vien"),
-        },
-        {
-          name: "Phân Lớp Học",
-          icon: Layers,
-          href: "/admin/users",
-          active: false,
-        },
-        {
-          name: "Điểm Danh",
-          icon: UserCheck,
-          href: "/admin/users",
-          active: false,
         }
       ]
     },
     {
       category: "QUẢN LÝ NỘI DUNG",
       items: [
+        {
+          name: "Chương Trình & Bài Học",
+          icon: Layers,
+          href: "/admin/curriculum",
+          active: pathname.startsWith("/admin/curriculum"),
+        },
         {
           name: "Quản Lý Từ Vựng",
           icon: BookOpen,
@@ -121,6 +115,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           icon: Puzzle,
           href: "/admin/grammar",
           active: pathname.startsWith("/admin/grammar"),
+        },
+        {
+          name: "Kho Đề Quiz",
+          icon: Sparkles,
+          href: "/admin/quizzes",
+          active: pathname.startsWith("/admin/quizzes"),
         },
         {
           name: "Đề Thi JLPT",
@@ -163,9 +163,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const topTabs = [
     { name: "TỔNG QUAN", href: "/admin", active: pathname === "/admin" },
+    { name: "CHƯƠNG TRÌNH", href: "/admin/curriculum", active: pathname.startsWith("/admin/curriculum") },
     { name: "TỪ VỰNG", href: "/admin/vocabularies", active: pathname.startsWith("/admin/vocabularies") },
     { name: "HÁN TỰ", href: "/admin/kanji", active: pathname.startsWith("/admin/kanji") },
     { name: "NGỮ PHÁP", href: "/admin/grammar", active: pathname.startsWith("/admin/grammar") },
+    { name: "QUIZ", href: "/admin/quizzes", active: pathname.startsWith("/admin/quizzes") },
     { name: "HỌC VIÊN", href: "/admin/users", active: pathname.startsWith("/admin/users") || pathname.startsWith("/admin/hoc-vien") },
     { name: "HỆ THỐNG", href: "/admin/audit-logs", active: pathname.startsWith("/admin/audit-logs") },
   ];

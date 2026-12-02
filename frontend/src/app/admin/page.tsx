@@ -9,7 +9,7 @@ import {
   TrendingUp, Activity, BarChart2, Filter, RefreshCw, Radio, Server,
   Zap, Database, CheckCircle2, ArrowUpRight, Cpu
 } from "lucide-react";
-import { getApiUrl } from "@/lib/api/client";
+import { getApiUrl, authFetch } from "@/lib/api/client";
 
 interface LevelDto {
   levelId: number;
@@ -68,8 +68,8 @@ export default function AdminDashboardPage() {
 
     try {
       const [levelsRes, statsRes] = await Promise.all([
-        fetch(getApiUrl("/admin/levels"), { headers }).catch(() => null),
-        fetch(getApiUrl("/admin/users/stats"), { headers }).catch(() => null)
+        authFetch("/admin/levels").catch(() => null),
+        authFetch("/admin/users/stats").catch(() => null)
       ]);
 
       if (statsRes?.status === 401 || statsRes?.status === 403 || levelsRes?.status === 401 || levelsRes?.status === 403) {
