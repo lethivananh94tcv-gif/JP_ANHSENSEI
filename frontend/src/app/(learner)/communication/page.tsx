@@ -65,11 +65,11 @@ export default function LearnerCommunicationPage() {
         <div className="bg-gradient-to-r from-[#C65D4B] to-[#D98373] rounded-3xl p-8 text-white shadow-xl flex justify-between items-center relative overflow-hidden">
           <div className="space-y-2 z-10">
             <span className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
-              🗣️ KHO HỌC LIỆU GIAO TIẾP TIẾNG NHẬT (KAIWA)
+              HỘI THOẠI KAIWA
             </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Hội Thoại &amp; Luyện Nói Tiếng Nhật</h1>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Hội Thoại &amp; Luyện Nói</h1>
             <p className="text-white/90 text-sm max-w-xl">
-              Luyện nghe phát âm giọng Nhật tự nhiên và nhập vai thực hành tình huống giao tiếp đời sống.
+              Luyện nghe phát âm chuẩn và thực hành các tình huống giao tiếp tiếng Nhật thực tế.
             </p>
           </div>
           <div className="hidden md:block text-8xl font-black opacity-20 select-none">

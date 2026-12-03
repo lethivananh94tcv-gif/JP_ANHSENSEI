@@ -79,15 +79,15 @@ export default function JlptPracticeLevelSelectionPage() {
           <div className="relative z-10 max-w-2xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-amber-300 font-black text-xs border border-white/15 backdrop-blur-md">
               <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300" />
-              <span>PHÒNG LUYỆN THI CHÍNH THỨC JLPT N5 - N3</span>
+              <span>LUYỆN ĐỀ THI JLPT N5 – N3</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white">
-              Chọn Cấp Độ Đề Thi Bạn Muốn Luyện Tập
+              Chọn cấp độ đề thi JLPT
             </h1>
 
             <p className="text-xs sm:text-sm text-[#D9CEB2] leading-relaxed font-medium">
-              Chào mừng bạn đến với hệ thống luyện đề thi thật JLPT qua các năm. Vui lòng chọn cấp độ bên dưới để xem bộ sưu tập đề thi theo các mốc thời gian.
+              Tuyển tập đề thi theo chuẩn cấu trúc JLPT các năm. Chọn cấp độ bên dưới để bắt đầu làm bài.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">

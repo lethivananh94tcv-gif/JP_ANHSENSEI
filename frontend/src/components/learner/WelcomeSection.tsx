@@ -68,24 +68,19 @@ export default function WelcomeSection({
           </svg>
         </div>
 
-        {/* Japanese Sakura Blossom Petals Graphic Accent */}
-        <div className="absolute top-1.5 left-5 text-base text-[#E65840]/40 animate-pulse pointer-events-none select-none">
-          🌸
-        </div>
-
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Side: Greeting & Buttons (7 cols) */}
           <div className="lg:col-span-7 space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FFEAE5] border border-[#FFD0C5] text-[#C65D4B] text-[11px] font-black shadow-2xs">
-              <span>🌸 おはようございます！ 🌸</span>
+              <span>おはようございます</span>
             </div>
 
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#2C201D] leading-tight">
                 {timeInfo.text}, <span className="text-[#C65D4B]">{displayName}</span>
               </h1>
-              <p className="text-xs sm:text-sm text-[#76685F] font-extrabold flex items-center gap-1.5 flex-wrap">
-                <span>Hôm nay học gì nhỉ? 今日も一緒に頑張りましょう！ 🌱</span>
+              <p className="text-xs sm:text-sm text-[#76685F] font-semibold">
+                Chọn bài học hoặc chế độ ôn tập để tiếp tục lộ trình hôm nay.
               </p>
             </div>
 
@@ -95,7 +90,7 @@ export default function WelcomeSection({
                 href="/learn"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C65D4B] hover:bg-[#B04F3F] text-white text-xs font-black shadow-md shadow-[#C65D4B]/20 transition-all hover:scale-105"
               >
-                <span>➔ Tiếp tục học ngay</span>
+                <span>Tiếp tục học</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
 
@@ -106,7 +101,7 @@ export default function WelcomeSection({
               >
                 {!hasOpenedLetter && <div className="w-2 h-2 rounded-full bg-[#C65D4B] animate-ping" />}
                 <Mail className="w-4 h-4 text-[#C65D4B]" />
-                <span>{hasOpenedLetter ? "Xem Lộ Trình Học 🌸" : "Thư Gửi Bạn Mới (Lộ Trình)"}</span>
+                <span>{hasOpenedLetter ? "Lộ trình học" : "Hướng dẫn bắt đầu"}</span>
               </button>
 
               <Link

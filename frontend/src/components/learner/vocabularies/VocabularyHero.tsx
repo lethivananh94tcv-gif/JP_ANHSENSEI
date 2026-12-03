@@ -79,7 +79,7 @@ export default function VocabularyHero({
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FDF0EE] border border-[#F5D5D0] text-[#C65D4B] text-xs font-bold shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-[#C65D4B]" />
-              <span>TRUNG TÂM HỌC TỪ VỰNG ANH SENSEI</span>
+              <span>TỪ VỰNG TIẾNG NHẬT</span>
             </span>
 
             {dueCount > 0 && (
@@ -95,14 +95,13 @@ export default function VocabularyHero({
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1F1714] tracking-tight leading-tight flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <span>Học từ vựng tiếng Nhật</span>
               <span className="text-[#C65D4B]">mỗi ngày</span>
-              <span className="inline-block animate-bounce text-xl sm:text-2xl">🪴</span>
             </h1>
             <p className="text-xs sm:text-sm text-[#6E5D55] font-medium leading-relaxed max-w-xl">
-              Nhặt vài từ mỗi ngày, để đến lúc thi JLPT khỏi “ơ… từ này là gì ta?” 😂
+              Mở rộng vốn từ theo chủ đề và ghi nhớ bền vững bằng Spaced Repetition.
             </p>
           </div>
 
-          {/* Lucky Daily Quiz Accordion Button */}
+          {/* Quick Daily Review Accordion Button */}
           <div>
             {!showQuiz ? (
               <button
@@ -110,7 +109,7 @@ export default function VocabularyHero({
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#FFF8EE] hover:bg-[#FFF2DF] border border-amber-200 text-amber-800 text-xs font-bold transition-all cursor-pointer shadow-2xs"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-amber-600" />
-                <span>⭐ Thử sức Quiz từ vựng may mắn hôm nay (+30 XP) 🎁</span>
+                <span>Câu hỏi ôn tập nhanh</span>
               </button>
             ) : (
               <AnimatePresence>

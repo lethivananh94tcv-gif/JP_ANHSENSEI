@@ -25,10 +25,10 @@ export default function GrammarHero({
         {/* Left Content */}
         <div className="space-y-4 max-w-xl">
           
-          {/* Cute Badge */}
+          {/* Badge */}
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFF0ED] border border-[#F9CDC5] text-[#D04A46] text-xs font-bold shadow-2xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#D04A46] animate-pulse" />
-            <span>Giáo trình Ngữ pháp Chuẩn JLPT N5 - N1</span>
+            <Sparkles className="w-3.5 h-3.5 text-[#D04A46]" />
+            <span>Ngữ pháp JLPT N5 – N3</span>
           </div>
 
           {/* Title */}
@@ -41,18 +41,11 @@ export default function GrammarHero({
                 </svg>
               </span>
             </h1>
-            <motion.span 
-              animate={{ rotate: [0, 12, -12, 0] }}
-              transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-              className="text-2xl sm:text-3xl inline-block"
-            >
-              🌸
-            </motion.span>
           </div>
 
           {/* Description Text */}
           <p className="text-xs sm:text-sm text-[#56423E] leading-relaxed font-medium">
-            Hệ thống ngữ pháp được phân cấp từ <strong className="font-extrabold text-[#D04A46] bg-[#FFF0ED] px-1.5 py-0.5 rounded-md border border-[#F9CDC5]">N5</strong> đến <strong className="font-extrabold text-[#D04A46] bg-[#FFF0ED] px-1.5 py-0.5 rounded-md border border-[#F9CDC5]">N1</strong>, giải thích dễ hiểu, ví dụ thực tế và bài tập luyện tập đa dạng giúp bạn nắm vững kiến thức.
+            Tổng hợp cấu trúc ngữ pháp theo cấp độ <strong className="font-extrabold text-[#D04A46]">N5 – N3</strong>, kèm ví dụ và bài tập thực hành.
           </p>
 
           {/* 2 White Stat Cards */}

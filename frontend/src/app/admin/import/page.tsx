@@ -298,12 +298,12 @@ export default function AdminImportPage() {
 
       if (success) {
         setStep(4);
-        setMsg("🎉 Đã nạp thành công toàn bộ từ vựng vào cơ sở dữ liệu!");
+        setMsg("Đã nạp thành công dữ liệu vào cơ sở dữ liệu.");
       } else {
         throw new Error(errDetail || "Không thể thực hiện Commit dữ liệu tới máy chủ Backend.");
       }
     } catch (err: unknown) {
-      setMsg("❌ Lỗi Nạp DB: " + (err instanceof Error ? err.message : "Vui lòng thử lại"));
+      setMsg("Lỗi nạp dữ liệu: " + (err instanceof Error ? err.message : "Vui lòng thử lại"));
     } finally {
       setLoading(false);
     }
@@ -362,13 +362,13 @@ export default function AdminImportPage() {
             <div className="space-y-4">
               <div className="flex justify-between items-center border-b border-[#DED3C8] pb-3">
                 <h3 className="text-base font-extrabold text-[#C65D4B]">
-                  🎯 1. THIẾT LẬP BÀI HỌC &amp; LOẠI HỌC LIỆU MỤC TIÊU
+                  1. Thiết Lập Bài Học &amp; Loại Học Liệu
                 </h3>
                 <button
                   onClick={handleDownloadTemplate}
                   className="px-4 py-2 bg-[#002060] hover:bg-[#001040] text-white text-xs font-extrabold rounded-xl transition-all shadow-xs flex items-center gap-1.5"
                 >
-                  📊 Tải Tệp Excel Mẫu (.xlsx)
+                  Tải Tệp Excel Mẫu (.xlsx)
                 </button>
               </div>
 

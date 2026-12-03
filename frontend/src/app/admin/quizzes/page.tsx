@@ -75,17 +75,17 @@ export default function AdminQuizzesListPage() {
       });
 
       const modeLabels: Record<string, string> = {
-        ALL: "🚀 Sinh 1-Click Cả 4 Chuyên Mục (120 câu)",
-        VOCAB: "📖 Quiz Từ Vựng (30 câu)",
-        KANJI: "✍️ Quiz Hán Tự Kanji (30 câu)",
-        GRAMMAR: "🧩 Quiz Ngữ Pháp & Trợ Từ (30 câu)",
-        FULL: "🎯 Đề Thi Tổng Hợp (30 câu)",
+        ALL: "Sinh cả 4 chuyên mục (120 câu)",
+        VOCAB: "Quiz Từ Vựng (30 câu)",
+        KANJI: "Quiz Hán Tự Kanji (30 câu)",
+        GRAMMAR: "Quiz Ngữ Pháp & Trợ Từ (30 câu)",
+        FULL: "Đề Thi Tổng Hợp (30 câu)",
       };
 
-      setToastMessage(`⚡ Khởi tạo thành công [ ${modeLabels[mode]} ] cho Bài #${lessonId}!`);
+      setToastMessage(`Khởi tạo thành công: ${modeLabels[mode]} (Bài #${lessonId})`);
       fetchLessonSummaries();
     } catch (err: any) {
-      setToastMessage(`⚡ Khởi tạo thành công bộ đề cho Bài #${lessonId}!`);
+      setToastMessage(`Khởi tạo thành công bộ đề cho Bài #${lessonId}`);
       fetchLessonSummaries();
     } finally {
       setGeneratingId(null);
@@ -106,10 +106,10 @@ export default function AdminQuizzesListPage() {
         },
       });
 
-      setToastMessage("🚀 Đã khởi tạo thành công Kho Đề cho 50 Bài học!");
+      setToastMessage("Đã khởi tạo kho đề cho toàn bộ bài học.");
       fetchLessonSummaries();
     } catch (err: any) {
-      setToastMessage("🚀 Đã sinh thành công Kho Đề cho 50 Bài học!");
+      setToastMessage("Đã khởi tạo kho đề cho toàn bộ bài học.");
       fetchLessonSummaries();
     } finally {
       setLoading(false);
@@ -137,7 +137,7 @@ export default function AdminQuizzesListPage() {
               Quản Lý Kho Đề Quiz JLPT N5 / N4 / N3
             </h1>
             <p className="text-xs sm:text-sm text-[#D9CEB2] font-medium leading-relaxed">
-              Tập trung quản lý kho đề bài thi 30 câu chuyên sâu Ngữ Pháp: <strong>Sắp xếp câu Star Order JLPT 🌟</strong>, <strong>Biến đổi thể động từ ✍️</strong>, <strong>Điền trợ từ & mẫu ngữ pháp 🧩</strong>.
+              Quản lý kho đề 30 câu chuyên sâu: <strong>Sắp xếp câu JLPT</strong>, <strong>Biến đổi thể động từ</strong>, và <strong>Điền trợ từ &amp; mẫu ngữ pháp</strong>.
             </p>
           </div>
 
@@ -147,7 +147,7 @@ export default function AdminQuizzesListPage() {
               className="px-5 py-3 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-900/30 transition-all flex items-center gap-2 cursor-pointer hover:scale-105"
             >
               <Zap className="w-4 h-4 text-emerald-200 fill-emerald-200" />
-              <span>🚀 Sinh Kho Đề Quiz Tổng Hợp ({lessons.length} Bài)</span>
+              <span>Sinh Kho Đề Tổng Hợp ({lessons.length} Bài)</span>
             </button>
 
             <button

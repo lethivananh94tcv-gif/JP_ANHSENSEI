@@ -14,7 +14,7 @@ export default function VerbConjugationFeaturedBanner() {
         <div className="space-y-3 max-w-xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0705A]/20 border border-[#F0705A]/40 text-[#FF9E8D] text-xs font-extrabold uppercase tracking-wider">
             <Zap className="w-3.5 h-3.5 fill-[#FF9E8D]" />
-            Tính năng mới hot 🔥
+            Luyện tập động từ
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
@@ -22,10 +22,10 @@ export default function VerbConjugationFeaturedBanner() {
           </h2>
 
           <p className="text-xs sm:text-sm text-[#D3C7BC] leading-relaxed">
-            Thành thạo ngay 10 thể chia động từ (Nhóm 1, 2, 3) với hệ thống phản hồi tức thì, giải thích quy tắc chia & chế độ gõ gõ phản xạ đỉnh cao!
+            Luyện 10 thể chia động từ (Nhóm 1, 2, 3) với giải thích quy tắc chi tiết và chế độ gõ phản xạ.
           </p>
 
-          {/* Phase 1 Form Badges */}
+          {/* Conjugation Form Badges */}
           <div className="flex flex-wrap gap-2 pt-1">
             {["ます形", "辞書形 (Dict)", "て形 (Te)", "ない形 (Nai)", "た形 (Ta)"].map((badge) => (
               <span
@@ -36,7 +36,7 @@ export default function VerbConjugationFeaturedBanner() {
               </span>
             ))}
             <span className="px-2.5 py-0.5 rounded-lg bg-[#FFC567]/20 border border-[#FFC567]/30 text-[11px] text-[#FFD899] font-bold">
-              +5 thể Phase 2 🚀
+              +5 thể nâng cao
             </span>
           </div>
         </div>

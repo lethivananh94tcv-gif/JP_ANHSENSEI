@@ -201,19 +201,19 @@ export default function LearnerKanjiPage() {
             </h1>
 
             <p className="text-[#52443C] text-xs sm:text-sm leading-relaxed font-bold">
-              Học Kanji bài bản theo <strong className="text-[#C65D4B] font-black">214 Bộ thủ</strong>, Thẻ 3D Flashcard, Luyện gõ Romaji và bài tập đọc/viết chuẩn giáo trình.
+              Học Kanji theo <strong className="text-[#C65D4B] font-black">214 Bộ thủ</strong>, Flashcard 3D và bài tập đọc, viết chuẩn giáo trình.
             </p>
 
-            {/* Traditional Feature Pills */}
+            {/* Feature Pills */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <span className="bg-white/95 border border-[#E5D7C5] text-[#1F1714] px-3.5 py-1.5 rounded-2xl text-xs font-extrabold shadow-2xs flex items-center gap-1.5">
-                <span>⛩️</span> 214 Bộ Thủ Trọng Tâm
+              <span className="bg-white/95 border border-[#E5D7C5] text-[#1F1714] px-3.5 py-1.5 rounded-2xl text-xs font-extrabold shadow-2xs">
+                214 Bộ thủ
               </span>
-              <span className="bg-white/95 border border-[#E5D7C5] text-[#1F1714] px-3.5 py-1.5 rounded-2xl text-xs font-extrabold shadow-2xs flex items-center gap-1.5">
-                <span>📖</span> Chuẩn N5 – N3 Minna
+              <span className="bg-white/95 border border-[#E5D7C5] text-[#1F1714] px-3.5 py-1.5 rounded-2xl text-xs font-extrabold shadow-2xs">
+                Chuẩn N5 – N3 Minna
               </span>
-              <span className="bg-white/95 border border-[#E5D7C5] text-[#1F1714] px-3.5 py-1.5 rounded-2xl text-xs font-extrabold shadow-2xs flex items-center gap-1.5">
-                <span>✏️</span> Luyện Gõ Romaji Tự Động
+              <span className="bg-white/95 border border-[#E5D7C5] text-[#1F1714] px-3.5 py-1.5 rounded-2xl text-xs font-extrabold shadow-2xs">
+                Luyện gõ Romaji
               </span>
             </div>
           </div>
@@ -283,16 +283,13 @@ export default function LearnerKanjiPage() {
           <div className="space-y-5 animate-fade-in">
             {/* Lesson List Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-[#FFFDF9] border border-[#E5D7C7] p-4 sm:p-5 rounded-3xl shadow-2xs">
-              <div className="flex items-center gap-3">
-                <span className="text-xl">🌸</span>
-                <div>
-                  <h2 className="text-base sm:text-lg font-extrabold text-[#1F1714]">
-                    Danh Sách Bài Học Kanji ({activeTab})
-                  </h2>
-                  <p className="text-xs text-[#6E5D55] font-medium">
-                    Chọn bài học Kanji độc lập để bắt đầu luyện tập 5 phần bài học
-                  </p>
-                </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-[#1F1714]">
+                  Danh sách bài học Kanji ({activeTab})
+                </h2>
+                <p className="text-xs text-[#6E5D55] font-medium">
+                  Chọn bài học để bắt đầu luyện tập
+                </p>
               </div>
 
               <button
@@ -300,7 +297,7 @@ export default function LearnerKanjiPage() {
                 onClick={() => router.push("/learning-path")}
                 className="w-full sm:w-auto px-4 py-2 bg-white hover:bg-[#FAF4EB] text-[#52443C] border border-[#E5D7C7] hover:border-[#C65D4B] rounded-2xl text-xs font-bold shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
               >
-                <span>🗺️</span>
+                <Map className="w-3.5 h-3.5 text-[#C65D4B]" />
                 <span>Lộ trình học</span>
               </button>
             </div>
