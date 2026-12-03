@@ -62,6 +62,9 @@ public class ExcelCommitService {
         if (job.getStatus() != ImportJobStatus.READY_TO_COMMIT && job.getStatus() != ImportJobStatus.UPLOADED) {
             throw new IllegalArgumentException("Chỉ có thể Commit ImportJob ở trạng thái READY_TO_COMMIT / UPLOADED. Trạng thái hiện tại: " + job.getStatus());
         }
+        if (job.getInvalidRows() != null && job.getInvalidRows() > 0) {
+            throw new IllegalArgumentException("Không thể Commit khi còn " + job.getInvalidRows() + " dòng lỗi (Strict All-or-Nothing).");
+        }
 
         job.setStatus(ImportJobStatus.COMMITTING);
         importJobRepository.save(job);

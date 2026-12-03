@@ -24,7 +24,7 @@ jobs:
       - name: Build and Test Backend
         run: |
           cd backend
-          mvn clean test-compile compile
+          mvn test "-Dtest=!*IntegrationTest,!AnhSenseiApplicationTests"
 
   frontend-ci:
     name: Frontend CI (Next.js / TypeScript)

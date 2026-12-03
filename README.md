@@ -1,5 +1,6 @@
 # ⛩️ ANH SENSEI — Nền Tảng Tự Học Tiếng Nhật (JLPT N5 – N3)
 
+[![CI Pipeline](https://github.com/lethivananh94tcv-gif/JP_ANHSENSEI/actions/workflows/ci.yml/badge.svg)](https://github.com/lethivananh94tcv-gif/JP_ANHSENSEI/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.2-6DB33F?style=flat-square&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![Next.js](https://img.shields.io/badge/Next.js-15.5-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
@@ -14,11 +15,8 @@
 
 | Thành phần | Đường dẫn | Ghi chú |
 | :--- | :--- | :--- |
-| **Frontend (Production)** | _[Thêm link Vercel của bạn tại đây]_ | Giao diện Learner & Admin Portal |
 | **Backend API / Swagger** | https://anhsensei-backend.onrender.com/api/v1/swagger-ui.html | Spring Boot REST API (Render) |
 | **Local Development** | `http://localhost:3000` (FE) • `http://localhost:8080/api/v1` (BE) | Xem hướng dẫn chạy bên dưới |
-
-*(Gợi ý: Thêm ảnh chụp màn hình hoặc GIF demo cho các màn hình **Lesson Vocabulary**, **Game Ema**, **Flashcard 3D**, và **Admin Quiz Editor** vào thư mục `docs/screenshots/` để nhúng tại đây.)*
 
 ---
 
@@ -66,7 +64,7 @@ graph TD
 ### Điểm nhấn kỹ thuật (Engineering Highlights)
 1. **Bảo mật & Auto-Refresh Token không Race Condition:**
    - Access Token có thời hạn 15 phút kết hợp Refresh Token 7 ngày.
-   - Frontend trang bị `authFetch()` và `refreshAccessToken()` dùng **in-flight Promise Lock** trong [client.ts](file:///c:/Users/Lenovo%20LEGION%205/OneDrive/Documents/JP_ANHSENSEI/frontend/src/lib/api/client.ts) — khi nhiều API gọi song song gặp `401`, hệ thống chỉ gọi `/auth/refresh` đúng 1 lần rồi tự động replay lại toàn bộ request.
+   - Frontend trang bị `authFetch()` và `refreshAccessToken()` dùng **in-flight Promise Lock** trong [client.ts](frontend/src/lib/api/client.ts) — khi nhiều API gọi song song gặp `401`, hệ thống chỉ gọi `/auth/refresh` đúng 1 lần rồi tự động replay lại toàn bộ request.
 2. **Toàn vẹn dữ liệu & Quản lý Schema bài bản:**
    - **85 Flyway migrations** (`V1` → `V85`) quản lý schema, index hiệu năng, RLS và seed dữ liệu chuẩn hóa N5–N3 một cách idempotent.
    - Áp dụng **Optimistic Locking (`@Version`)** khi cập nhật Level/Lesson/Vocabulary và **Soft Delete (`deleted_at`)** + **Audit Logs** cho các thao tác quản trị.
@@ -147,7 +145,10 @@ docker compose up --build
 ## 🧪 Kiểm Thử (Testing)
 
 ```powershell
-# Chạy toàn bộ Unit & Integration Tests của Backend
+# Chạy toàn bộ 97 Unit Tests Backend (JUnit 5 + Mockito, không cần DB)
+.\backend\mvnw.cmd -f backend\pom.xml test "-Dtest=!*IntegrationTest,!AnhSenseiApplicationTests"
+
+# Chạy toàn bộ Unit & Integration Tests (cần kết nối PostgreSQL)
 .\backend\mvnw.cmd -f backend\pom.xml test
 
 # Kiểm tra TypeScript & Build Frontend

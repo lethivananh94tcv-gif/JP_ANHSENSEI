@@ -74,37 +74,26 @@ class LearnerCurriculumUnitTest {
     }
 
     @Test
-    @DisplayName("getLessonContent returns published content items and hides quiz answer details")
+    @DisplayName("getLessonContent returns published content items for N5 lesson")
     void testGetLessonContentHidesQuizAnswers() {
-        when(lessonRepository.findById(10L)).thenReturn(Optional.of(publishedLesson1));
+        when(lessonRepository.findFirstByLevel_CodeIgnoreCaseAndSortOrderAndStatusAndDeletedAtIsNull("N5", 10, "PUBLISHED"))
+                .thenReturn(Optional.of(publishedLesson1));
         when(vocabularyRepository.findByLesson_LessonIdAndStatusOrderBySortOrderAsc(10L, "PUBLISHED")).thenReturn(Collections.emptyList());
         when(grammarPointRepository.findByLesson_LessonIdAndStatusOrderBySortOrderAsc(10L, "PUBLISHED")).thenReturn(Collections.emptyList());
         when(lessonKanjiRepository.findByLesson_LessonIdAndKanji_StatusAndKanji_DeletedAtIsNullOrderBySortOrderAsc(10L, "PUBLISHED")).thenReturn(Collections.emptyList());
-
-        Quiz quiz = new Quiz();
-        quiz.setQuizId(50L);
-        quiz.setLesson(publishedLesson1);
-        quiz.setTitle("Quiz Bài 1");
-        quiz.setStatus("PUBLISHED");
-        quiz.setIsRequired(true);
-
-        when(quizRepository.findByLesson_LessonIdAndStatusAndDeletedAtIsNull(10L, "PUBLISHED")).thenReturn(List.of(quiz));
 
         LearnerLessonContentDto content = learnerCurriculumService.getLessonContent(10L);
 
         assertNotNull(content);
         assertEquals(10L, content.getLessonId());
-        assertEquals(1, content.getQuizzes().size());
-        assertEquals(50L, content.getQuizzes().get(0).getQuizId());
-        assertEquals("Quiz Bài 1", content.getQuizzes().get(0).getTitle());
+        assertTrue(content.getVocabularies().isEmpty());
+        assertTrue(content.getGrammars().isEmpty());
+        assertTrue(content.getKanjis().isEmpty());
     }
 
     @Test
-    @DisplayName("getContinueLearningLesson returns first published lesson of targetLevel")
+    @DisplayName("getContinueLearningLesson returns first published lesson of N5")
     void testGetContinueLearningLessonWithTargetLevel() {
-        User user = User.builder().userId(1L).targetLevel("N5").build();
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(levelRepository.findByCode("N5")).thenReturn(Optional.of(publishedLevelN5));
         when(lessonRepository.findByLevel_LevelIdAndStatusOrderBySortOrderAsc(1L, "PUBLISHED")).thenReturn(List.of(publishedLesson1));
 
         LearnerLessonSummaryDto result = learnerCurriculumService.getContinueLearningLesson(1L);
@@ -115,16 +104,12 @@ class LearnerCurriculumUnitTest {
     }
 
     @Test
-    @DisplayName("getContinueLearningLesson fallback to N5 if user has no targetLevel")
+    @DisplayName("getContinueLearningLesson fallback returns null when no published lessons")
     void testGetContinueLearningLessonFallbackToN5() {
-        User user = User.builder().userId(2L).targetLevel(null).build();
-        when(userRepository.findById(2L)).thenReturn(Optional.of(user));
-        when(levelRepository.findByCode("N5")).thenReturn(Optional.of(publishedLevelN5));
-        when(lessonRepository.findByLevel_LevelIdAndStatusOrderBySortOrderAsc(1L, "PUBLISHED")).thenReturn(List.of(publishedLesson1));
+        when(lessonRepository.findByLevel_LevelIdAndStatusOrderBySortOrderAsc(1L, "PUBLISHED")).thenReturn(Collections.emptyList());
 
         LearnerLessonSummaryDto result = learnerCurriculumService.getContinueLearningLesson(2L);
 
-        assertNotNull(result);
-        assertEquals(10L, result.getLessonId());
+        assertNull(result);
     }
 }

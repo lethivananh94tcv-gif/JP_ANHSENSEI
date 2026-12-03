@@ -133,7 +133,8 @@ public class ImportFoundationTest {
 
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(vocabBytes))) {
             assertNotNull(wb.getSheet("Vocabularies"));
-            assertEquals("Word (*)", wb.getSheet("Vocabularies").getRow(1).getCell(0).getStringCellValue());
+            assertEquals("LessonNumber", wb.getSheet("Vocabularies").getRow(1).getCell(0).getStringCellValue());
+            assertEquals("Word (*)", wb.getSheet("Vocabularies").getRow(1).getCell(1).getStringCellValue());
         }
     }
 
@@ -196,11 +197,11 @@ public class ImportFoundationTest {
 
         verify(auditLogService, times(1)).logAction(
                 eq(3L),
-                eq("IMPORT_JOB_UPLOADED"),
+                eq("IMPORT_JOB_CREATED"),
                 eq("ImportJob"),
                 eq("100"),
-                eq(null),
-                contains("Uploaded file:"),
+                isNull(),
+                eq("UPLOADED"),
                 eq("127.0.0.1")
         );
     }

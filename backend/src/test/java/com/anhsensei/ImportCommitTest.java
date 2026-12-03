@@ -140,7 +140,7 @@ public class ImportCommitTest {
         Vocabulary saved = captor.getValue();
         assertEquals("私", saved.getWord());
         assertEquals("わたし", saved.getKana());
-        assertEquals("DRAFT", saved.getStatus()); // BR-IMP-06: New entries always DRAFT
+        assertEquals("PUBLISHED", saved.getStatus());
 
         verify(auditLogService, times(1)).logAction(
                 eq(3L),

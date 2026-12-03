@@ -110,11 +110,11 @@ public class ImportValidationTest {
     }
 
     @Test
-    @DisplayName("Test 12: In-file duplicate detection (Same word & kana twice)")
+    @DisplayName("Test 12: In-file duplicate detection (Same word, kana & meaning twice)")
     void test12_inFileDuplicateDetection() throws Exception {
         writeVocabSheet(new String[][]{
                 {"犬", "いぬ", "犬", "Con chó", "Danh từ", "", "1"},
-                {"犬", "いぬ", "犬", "Con chó thứ 2", "Danh từ", "", "2"}
+                {"犬", "いぬ", "犬", "Con chó", "Danh từ", "", "2"}
         });
 
         when(importJobRepository.findById(101L)).thenReturn(Optional.of(sampleJob));
