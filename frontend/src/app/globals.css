@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Lora:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;700;900&family=Noto+Serif+JP:wght@400;600;700;900&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -8,6 +8,9 @@
 
 @layer base {
   :root {
+    --font-be-vietnam: 'Be Vietnam Pro', system-ui, sans-serif;
+    --font-serif: 'Lora', 'Be Vietnam Pro', Georgia, serif;
+    --font-noto-serif-jp: 'Noto Serif JP', serif;
     --bg-primary: #F7F1E8;
     --card-bg: #FFFDF9;
     --color-primary: #D85C4C;
